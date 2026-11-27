@@ -2,11 +2,13 @@ import { Bell, Calendar, LogOut, Menu, Search } from 'lucide-react'
 import { useAuth } from '../../context/useAuth'
 
 export default function Topbar({ onOpenSidebar, title }) {
-  const { user, isDemoSession, signOut } = useAuth()
-  const displayName = user?.user_metadata?.full_name || 'TPO Admin'
+  const { user, profile, role, isDemoSession, signOut } = useAuth()
+  const displayName =
+    profile?.full_name || user?.user_metadata?.full_name || user?.email || 'TPO Admin'
   const initials = displayName
     .split(' ')
     .map((part) => part[0])
+    .filter(Boolean)
     .join('')
     .slice(0, 2)
     .toUpperCase()
@@ -69,7 +71,11 @@ export default function Topbar({ onOpenSidebar, title }) {
               {displayName}
             </p>
             <p className="mt-0.5 text-[10px] leading-none text-slate-500">
-              {isDemoSession ? 'Preview Demo' : 'Placement Officer'}
+              {isDemoSession
+                ? 'Dev Demo'
+                : role === 'admin'
+                  ? 'Placement Officer'
+                  : 'Student'}
             </p>
           </div>
           {user && (

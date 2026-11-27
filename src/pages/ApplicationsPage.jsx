@@ -4,19 +4,47 @@ import {
   ClipboardList,
   RotateCcw,
   Search,
+  Trash2,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import IllustrativeBanner from '../components/common/IllustrativeBanner'
 import StatusBadge from '../components/common/StatusBadge'
 import {
   APPLICATION_STAGES,
   SAMPLE_APPLICATIONS,
 } from '../data/mockWorkspaceData'
+import { isSupabaseConfigured } from '../lib/supabase'
+import {
+  deleteApplicationInBackend,
+  fetchApplicationsFromBackend,
+  updateApplicationStageInBackend,
+} from '../services/placementService'
 
 export default function ApplicationsPage() {
-  const [applications, setApplications] = useState(SAMPLE_APPLICATIONS)
+  const [applications, setApplications] = useState(
+    isSupabaseConfigured ? [] : SAMPLE_APPLICATIONS
+  )
+  const [loading, setLoading] = useState(isSupabaseConfigured)
+  const [errorMsg, setErrorMsg] = useState('')
   const [stageFilter, setStageFilter] = useState('All')
   const [searchQuery, setSearchQuery] = useState('')
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return
+    let active = true
+    fetchApplicationsFromBackend().then((res) => {
+      if (!active) return
+      if (res.error) {
+        setErrorMsg(res.error.message)
+      } else if (Array.isArray(res.data)) {
+        setApplications(res.data)
+      }
+      setLoading(false)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
 
   const stageCounts = useMemo(() => {
     const counts = { All: applications.length }
@@ -40,10 +68,18 @@ export default function ApplicationsPage() {
     })
   }, [applications, stageFilter, searchQuery])
 
-  const updateStage = (id, nextStage) => {
+  const updateStage = async (id, nextStage) => {
+    setErrorMsg('')
+    const previous = applications
     setApplications((prev) =>
       prev.map((app) => (app.id === id ? { ...app, stage: nextStage } : app))
     )
+
+    const res = await updateApplicationStageInBackend(id, nextStage)
+    if (res?.error) {
+      setApplications(previous)
+      setErrorMsg(res.error.message)
+    }
   }
 
   const advanceStage = (id, currentStage) => {
@@ -52,6 +88,16 @@ export default function ApplicationsPage() {
       return
     }
     updateStage(id, APPLICATION_STAGES[currentIndex + 1])
+  }
+
+  const handleDeleteApplication = async (id) => {
+    setErrorMsg('')
+    const res = await deleteApplicationInBackend(id)
+    if (res?.error) {
+      setErrorMsg(res.error.message)
+      return
+    }
+    setApplications((prev) => prev.filter((app) => app.id !== id))
   }
 
   return (
@@ -63,16 +109,30 @@ export default function ApplicationsPage() {
             Applications &amp; Shortlisting Pipeline
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Track sample student applications across interview stages and
-            update candidate shortlisting status in local preview state.
+            Track student applications across interview stages and update
+            candidate shortlisting status.
           </p>
         </div>
       </div>
 
       <IllustrativeBanner
-        title="Illustrative Applicant Pipeline"
-        description="Candidate applications, eligibility indicators, and stage transitions below are sample records stored in local state for workflow demonstration."
+        title={
+          isSupabaseConfigured
+            ? 'Supabase Connected'
+            : 'Illustrative Applicant Pipeline'
+        }
+        description={
+          isSupabaseConfigured
+            ? 'Candidate applications and stage transitions below are synced with your Supabase database.'
+            : 'Candidate applications and stage transitions below are sample records in local dev mode.'
+        }
       />
+
+      {errorMsg && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+          {errorMsg}
+        </div>
+      )}
 
       {/* Stage Filter Pills & Search */}
       <div className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:p-5">
@@ -124,7 +184,7 @@ export default function ApplicationsPage() {
               <strong className="text-[#0B1E3D]">
                 {filteredApplications.length}
               </strong>{' '}
-              of {applications.length} sample applications
+              of {applications.length} applications
             </span>
             {(stageFilter !== 'All' || searchQuery.trim() !== '') && (
               <button
@@ -145,7 +205,11 @@ export default function ApplicationsPage() {
 
       {/* Pipeline Table */}
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
-        {filteredApplications.length > 0 ? (
+        {loading ? (
+          <div className="p-10 text-center text-sm text-slate-500">
+            Loading applications...
+          </div>
+        ) : filteredApplications.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[820px] text-left text-sm">
               <thead>
@@ -225,6 +289,16 @@ export default function ApplicationsPage() {
                             <span>Advance</span>
                             <ArrowRight className="h-3 w-3" />
                           </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteApplication(app.id)}
+                            aria-label={`Remove application for ${app.studentName}`}
+                            title="Delete application"
+                            className="rounded-lg border border-slate-200 p-1.5 text-slate-400 hover:border-rose-200 hover:text-rose-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -237,10 +311,11 @@ export default function ApplicationsPage() {
           <div className="p-10 text-center">
             <ClipboardList className="mx-auto h-9 w-9 text-slate-300" />
             <p className="font-display mt-3 text-base font-bold text-[#0B1E3D]">
-              No applications match this filter
+              No applications found
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              Select another pipeline stage or clear your search query.
+              Select another pipeline stage or wait for students to apply to
+              active drives.
             </p>
           </div>
         )}

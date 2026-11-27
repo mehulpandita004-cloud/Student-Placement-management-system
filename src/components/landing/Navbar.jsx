@@ -1,6 +1,15 @@
-import { ArrowRight, GraduationCap, Menu, ShieldCheck, X } from 'lucide-react'
+import {
+  ArrowRight,
+  GraduationCap,
+  LogOut,
+  Menu,
+  ShieldCheck,
+  User,
+  X,
+} from 'lucide-react'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from '../../context/useAuth'
 
 const DEFAULT_NAV_LINKS = [
   { label: 'Home', targetId: 'home' },
@@ -26,6 +35,7 @@ export default function Navbar({
   const [activeSection, setActiveSection] = useState('home')
   const { pathname } = useLocation()
   const navigate = useNavigate()
+  const { isAuthenticated, isAdmin, signOut } = useAuth()
 
   const handleSectionClick = (e, targetId) => {
     e.preventDefault()
@@ -123,23 +133,57 @@ export default function Navbar({
 
         {/* Desktop Right Side Actions */}
         <div className="hidden items-center gap-2.5 lg:flex">
-          <Link
-            to={loginTo}
-            className="whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold text-[#0B1E3D] transition-colors duration-150 hover:bg-slate-100 hover:text-blue-700"
-          >
-            Login
-          </Link>
-          <Link
-            to={getStartedTo}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition-all duration-150 hover:bg-[#0B1E3D] hover:shadow-md"
-          >
-            <span>Get Started</span>
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-          <Link to="/admin" className={`${ADMIN_PORTAL_CLASSES} py-2`}>
-            <ShieldCheck className="h-4 w-4 shrink-0" />
-            <span>Admin Portal</span>
-          </Link>
+          {!isAuthenticated ? (
+            <>
+              <Link
+                to={loginTo}
+                className="whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold text-[#0B1E3D] transition-colors duration-150 hover:bg-slate-100 hover:text-blue-700"
+              >
+                Login
+              </Link>
+              <Link
+                to={getStartedTo}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition-all duration-150 hover:bg-[#0B1E3D] hover:shadow-md"
+              >
+                <span>Get Started</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link to="/admin" className={`${ADMIN_PORTAL_CLASSES} py-2`}>
+                <ShieldCheck className="h-4 w-4 shrink-0" />
+                <span>Admin Portal</span>
+              </Link>
+            </>
+          ) : isAdmin ? (
+            <>
+              <Link to="/admin" className={`${ADMIN_PORTAL_CLASSES} py-2`}>
+                <ShieldCheck className="h-4 w-4 shrink-0" />
+                <span>Admin Portal</span>
+              </Link>
+              <button
+                type="button"
+                onClick={signOut}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+              >
+                <LogOut className="h-4 w-4" />
+                <span>Sign Out</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <Link to="/portal" className={`${ADMIN_PORTAL_CLASSES} py-2`}>
+                <User className="h-4 w-4 shrink-0" />
+                <span>My Portal</span>
+              </Link>
+              <button
+                type="button"
+                onClick={signOut}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+              >
+                <LogOut className="h-4 w-4" />
+                <span>Sign Out</span>
+              </button>
+            </>
+          )}
         </div>
 
         {/* Mobile Hamburger Toggle */}
@@ -201,29 +245,77 @@ export default function Navbar({
           </nav>
 
           <div className="mt-4 flex flex-col gap-2.5 border-t border-slate-100 pt-4">
-            <Link
-              to={loginTo}
-              onClick={() => setMobileMenuOpen(false)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-center text-sm font-semibold text-[#0B1E3D] transition hover:bg-slate-50"
-            >
-              Login
-            </Link>
-            <Link
-              to={getStartedTo}
-              onClick={() => setMobileMenuOpen(false)}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0B1E3D]"
-            >
-              <span>Get Started</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link
-              to="/admin"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`${ADMIN_PORTAL_CLASSES} w-full py-2.5`}
-            >
-              <ShieldCheck className="h-4 w-4 shrink-0" />
-              <span>Admin Portal</span>
-            </Link>
+            {!isAuthenticated ? (
+              <>
+                <Link
+                  to={loginTo}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-center text-sm font-semibold text-[#0B1E3D] transition hover:bg-slate-50"
+                >
+                  Login
+                </Link>
+                <Link
+                  to={getStartedTo}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0B1E3D]"
+                >
+                  <span>Get Started</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+                <Link
+                  to="/admin"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`${ADMIN_PORTAL_CLASSES} w-full py-2.5`}
+                >
+                  <ShieldCheck className="h-4 w-4 shrink-0" />
+                  <span>Admin Portal</span>
+                </Link>
+              </>
+            ) : isAdmin ? (
+              <>
+                <Link
+                  to="/admin"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`${ADMIN_PORTAL_CLASSES} w-full py-2.5`}
+                >
+                  <ShieldCheck className="h-4 w-4 shrink-0" />
+                  <span>Admin Portal</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false)
+                    signOut()
+                  }}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700"
+                >
+                  <LogOut className="h-4 w-4" />
+                  <span>Sign Out</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  to="/portal"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`${ADMIN_PORTAL_CLASSES} w-full py-2.5`}
+                >
+                  <User className="h-4 w-4 shrink-0" />
+                  <span>My Portal</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false)
+                    signOut()
+                  }}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700"
+                >
+                  <LogOut className="h-4 w-4" />
+                  <span>Sign Out</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
       )}

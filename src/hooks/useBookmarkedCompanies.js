@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { useAuth } from '../context/useAuth'
+import { supabase } from '../lib/supabase'
 
 const STORAGE_KEY = 'placemate_saved_companies'
 
@@ -15,70 +16,87 @@ function readSavedFromStorage() {
 
 /**
  * Manages bookmarked company slugs.
- * Syncs with Supabase `saved_companies` when configured & signed in,
- * and persists in browser localStorage in preview mode.
+ * Syncs with Supabase `saved_companies` when authenticated with Supabase,
+ * and uses local browser storage only when running in local dev preview mode.
  */
 export function useBookmarkedCompanies() {
-  const [savedSlugs, setSavedSlugs] = useState(readSavedFromStorage)
-  const [supabaseUserId, setSupabaseUserId] = useState(null)
+  const { user, isDemoSession, isSupabaseConfigured } = useAuth()
+  const useSupabaseBookmarks = Boolean(
+    isSupabaseConfigured && supabase && user && !isDemoSession
+  )
+
+  const [savedSlugs, setSavedSlugs] = useState(() =>
+    useSupabaseBookmarks ? [] : readSavedFromStorage()
+  )
+  const [bookmarkError, setBookmarkError] = useState('')
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) return
+    if (!useSupabaseBookmarks) return
 
     let active = true
-
-    supabase.auth.getUser().then(async ({ data }) => {
-      const uid = data?.user?.id || null
-      if (!active || !uid) return
-      setSupabaseUserId(uid)
-
-      const { data: rows } = await supabase
-        .from('saved_companies')
-        .select('company_slug')
-        .eq('user_id', uid)
-
-      if (active && Array.isArray(rows)) {
-        setSavedSlugs(rows.map((r) => r.company_slug))
-      }
-    })
+    supabase
+      .from('saved_companies')
+      .select('company_slug')
+      .eq('user_id', user.id)
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error) {
+          setBookmarkError(error.message)
+          return
+        }
+        setSavedSlugs((data || []).map((r) => r.company_slug))
+      })
 
     return () => {
       active = false
     }
-  }, [])
+  }, [useSupabaseBookmarks, user])
 
   useEffect(() => {
-    if (supabaseUserId) return
+    if (useSupabaseBookmarks || isSupabaseConfigured) return
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(savedSlugs))
     } catch {
-      // Ignore storage quota/private mode errors safely
+      // Ignore storage errors
     }
-  }, [savedSlugs, supabaseUserId])
+  }, [savedSlugs, useSupabaseBookmarks, isSupabaseConfigured])
 
   const toggleBookmark = useCallback(
     async (slug) => {
+      setBookmarkError('')
+
+      if (isSupabaseConfigured && (!user || isDemoSession)) {
+        setBookmarkError('Please sign in to save companies to your account.')
+        return
+      }
+
       const exists = savedSlugs.includes(slug)
       setSavedSlugs((prev) =>
         exists ? prev.filter((item) => item !== slug) : [...prev, slug]
       )
 
-      if (isSupabaseConfigured && supabase && supabaseUserId) {
-        if (exists) {
-          await supabase
-            .from('saved_companies')
-            .delete()
-            .eq('user_id', supabaseUserId)
-            .eq('company_slug', slug)
-        } else {
-          await supabase.from('saved_companies').insert({
-            user_id: supabaseUserId,
-            company_slug: slug,
-          })
+      if (useSupabaseBookmarks) {
+        const result = exists
+          ? await supabase
+              .from('saved_companies')
+              .delete()
+              .eq('user_id', user.id)
+              .eq('company_slug', slug)
+          : await supabase.from('saved_companies').insert({
+              user_id: user.id,
+              company_slug: slug,
+            })
+
+        if (result.error) {
+          // Revert optimistic state on failure
+          setSavedSlugs((prev) =>
+            exists ? [...prev, slug] : prev.filter((item) => item !== slug)
+          )
+          setBookmarkError(result.error.message)
         }
       }
     },
-    [savedSlugs, supabaseUserId]
+    [savedSlugs, useSupabaseBookmarks, isSupabaseConfigured, user, isDemoSession]
   )
 
   const isBookmarked = useCallback(
@@ -90,7 +108,11 @@ export function useBookmarkedCompanies() {
     savedSlugs,
     toggleBookmark,
     isBookmarked,
-    storageMode:
-      isSupabaseConfigured && supabaseUserId ? 'supabase' : 'local',
+    bookmarkError,
+    storageMode: useSupabaseBookmarks
+      ? 'supabase'
+      : isSupabaseConfigured
+        ? 'auth-required'
+        : 'local',
   }
 }

@@ -1,22 +1,16 @@
 import { isSupabaseConfigured } from '../lib/supabase'
 
-const rawAutoLogin = import.meta.env.VITE_AUTO_LOGIN
-
 /**
- * Gates automatic demo login to local development only.
- * - Enabled when VITE_AUTO_LOGIN === "true" in dev mode.
- * - Also enabled by default in local dev when Supabase is unconfigured,
- *   unless explicitly disabled with VITE_AUTO_LOGIN="false".
+ * Production builds NEVER allow demo authentication bypasses.
+ * Demo auto-login is only permitted in local development when Supabase
+ * is not configured and VITE_AUTO_LOGIN === "true".
  */
+export const isDemoModeAllowed =
+  Boolean(import.meta.env.DEV) && !isSupabaseConfigured
+
 export const isAutoLoginEnabled =
-  Boolean(import.meta.env.DEV) &&
-  (rawAutoLogin === 'true' ||
-    (!isSupabaseConfigured && rawAutoLogin !== 'false'))
+  isDemoModeAllowed && import.meta.env.VITE_AUTO_LOGIN === 'true'
 
-/**
- * Default demo profile role when auto-login triggers ("admin" or "student").
- * Override via VITE_DEMO_ROLE in .env.local.
- */
 export const DEFAULT_DEMO_ROLE =
   import.meta.env.VITE_DEMO_ROLE === 'student' ? 'student' : 'admin'
 
@@ -35,12 +29,13 @@ export const DEMO_PROFILES = {
     role: 'student',
     branch: 'CSE',
     rollNo: '23CS018',
-    defaultRoute: '/companies',
+    defaultRoute: '/portal',
   },
 }
 
 export function buildDemoUser(role = DEFAULT_DEMO_ROLE, overrides = {}) {
-  const profile = DEMO_PROFILES[role] || DEMO_PROFILES.admin
+  if (!isDemoModeAllowed) return null
+  const profile = DEMO_PROFILES[role] || DEMO_PROFILES.student
   return {
     id: overrides.id || profile.id,
     email: overrides.email || profile.email,
@@ -54,7 +49,6 @@ export function buildDemoUser(role = DEFAULT_DEMO_ROLE, overrides = {}) {
   }
 }
 
-export function getHomeRouteForUser(user) {
-  const role = user?.user_metadata?.role
-  return role === 'student' ? '/companies' : '/admin'
+export function getHomeRouteForRole(role) {
+  return role === 'admin' ? '/admin' : '/portal'
 }

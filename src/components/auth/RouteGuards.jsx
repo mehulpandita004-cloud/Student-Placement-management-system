@@ -1,18 +1,17 @@
 import { Navigate, useLocation } from 'react-router-dom'
-import { getHomeRouteForUser } from '../../config/demoAuth'
+import { getHomeRouteForRole } from '../../config/demoAuth'
 import { useAuth } from '../../context/useAuth'
 
 function AuthLoadingScreen() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#F4F7FB] text-sm font-medium text-slate-600">
-      Loading session...
+      Verifying session...
     </div>
   )
 }
 
 /**
- * Protects workspace routes (/admin, /students, /drives, etc.).
- * Automatically satisfied when dev auto-login is active; redirects to /login if signed out.
+ * Requires an authenticated session (either Student or Admin).
  */
 export function ProtectedRoute({ children }) {
   const { isAuthenticated, loading } = useAuth()
@@ -30,18 +29,41 @@ export function ProtectedRoute({ children }) {
 }
 
 /**
- * Prevents already-authenticated users (including auto-logged-in demo sessions)
- * from stopping on /login or /register onboarding screens.
+ * Restricts administrative routes (/admin, /students, /drives, /applications, /analytics, /settings)
+ * exclusively to users with authoritative role === 'admin'.
+ * Authenticated students are redirected to /portal.
+ */
+export function AdminRoute({ children }) {
+  const { isAuthenticated, isAdmin, loading } = useAuth()
+  const location = useLocation()
+
+  if (loading) {
+    return <AuthLoadingScreen />
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" state={{ from: location.pathname }} replace />
+  }
+
+  if (!isAdmin) {
+    return <Navigate to="/portal" replace />
+  }
+
+  return children
+}
+
+/**
+ * Redirects authenticated users off /login and /register to their role workspace.
  */
 export function GuestOnlyRoute({ children }) {
-  const { user, isAuthenticated, loading } = useAuth()
+  const { role, isAuthenticated, loading } = useAuth()
 
   if (loading) {
     return <AuthLoadingScreen />
   }
 
   if (isAuthenticated) {
-    return <Navigate to={getHomeRouteForUser(user)} replace />
+    return <Navigate to={getHomeRouteForRole(role)} replace />
   }
 
   return children

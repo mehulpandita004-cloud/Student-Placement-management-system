@@ -21,7 +21,8 @@ import { useBookmarkedCompanies } from '../hooks/useBookmarkedCompanies'
 
 export default function CompanyProfilePage() {
   const { slug } = useParams()
-  const { isBookmarked, toggleBookmark } = useBookmarkedCompanies()
+  const { isBookmarked, toggleBookmark, bookmarkError } =
+    useBookmarkedCompanies()
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' })
@@ -75,6 +76,12 @@ export default function CompanyProfilePage() {
               Back to Companies Explorer
             </Link>
           </div>
+
+          {bookmarkError && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800">
+              {bookmarkError}
+            </div>
+          )}
 
           {/* Company Header Card */}
           <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs sm:p-8">

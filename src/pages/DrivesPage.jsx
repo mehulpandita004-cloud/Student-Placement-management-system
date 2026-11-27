@@ -5,16 +5,24 @@ import {
   Eye,
   Plus,
   Search,
+  Trash2,
   Users,
   X,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import IllustrativeBanner from '../components/common/IllustrativeBanner'
 import StatusBadge from '../components/common/StatusBadge'
 import CompanyLogo from '../components/companies/CompanyLogo'
 import { BRANCH_OPTIONS, COMPANIES_DATA } from '../data/companiesData'
 import { SAMPLE_DRIVES } from '../data/mockWorkspaceData'
+import { isSupabaseConfigured } from '../lib/supabase'
+import {
+  createDriveInBackend,
+  deleteDriveInBackend,
+  fetchDrivesFromBackend,
+  updateDriveInBackend,
+} from '../services/placementService'
 
 const DRIVE_STATUS_FILTERS = ['All', 'Active', 'Upcoming', 'Completed']
 
@@ -30,13 +38,34 @@ const INITIAL_DRIVE_FORM = {
 }
 
 export default function DrivesPage() {
-  const [drives, setDrives] = useState(SAMPLE_DRIVES)
+  const [drives, setDrives] = useState(
+    isSupabaseConfigured ? [] : SAMPLE_DRIVES
+  )
+  const [loading, setLoading] = useState(isSupabaseConfigured)
+  const [errorMsg, setErrorMsg] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
   const [selectedDrive, setSelectedDrive] = useState(null)
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [formState, setFormState] = useState(INITIAL_DRIVE_FORM)
   const [formError, setFormError] = useState('')
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return
+    let active = true
+    fetchDrivesFromBackend().then((res) => {
+      if (!active) return
+      if (res.error) {
+        setErrorMsg(res.error.message)
+      } else if (Array.isArray(res.data)) {
+        setDrives(res.data)
+      }
+      setLoading(false)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
 
   const companyLookup = useMemo(() => {
     const map = new Map()
@@ -66,11 +95,11 @@ export default function DrivesPage() {
     }))
   }
 
-  const handleCreateDrive = (e) => {
+  const handleCreateDrive = async (e) => {
     e.preventDefault()
     const role = formState.role.trim()
     if (!role) {
-      setFormError('Please enter a sample role title.')
+      setFormError('Please enter a role title.')
       return
     }
     if (formState.branches.length === 0) {
@@ -82,15 +111,15 @@ export default function DrivesPage() {
     const cgpaNum = Number(formState.minCgpa) || 6.5
     const backlogNum = Number(formState.maxBacklogs) || 0
 
-    const newDrive = {
+    const newDrivePayload = {
       id: `DRV-${Date.now().toString().slice(-3)}`,
       companySlug: formState.companySlug,
-      companyName: company ? company.name : 'Sample Recruiter',
+      companyName: company ? company.name : 'Recruiter',
       companyType: company ? company.companyType : 'Product-based',
       role,
       driveDate: formState.driveDate.trim() || 'TBD',
       status: formState.status,
-      eligibilitySummary: `${formState.branches.join(', ')} · Illustrative min ${cgpaNum} CGPA · Max ${backlogNum} Backlog${backlogNum === 1 ? '' : 's'}`,
+      eligibilitySummary: `${formState.branches.join(', ')} · Min ${cgpaNum} CGPA · Max ${backlogNum} Backlog${backlogNum === 1 ? '' : 's'}`,
       minCgpa: cgpaNum,
       maxBacklogs: backlogNum,
       branches: formState.branches,
@@ -98,14 +127,45 @@ export default function DrivesPage() {
       shortlistedCount: 0,
       overview:
         formState.overview.trim() ||
-        'Sample recruitment drive created in local preview state for campus workflow planning.',
+        'Campus recruitment drive configured by Placement Cell.',
       rounds: ['Online Assessment', 'Technical Interview', 'HR Discussion'],
     }
 
-    setDrives((prev) => [newDrive, ...prev])
+    const res = await createDriveInBackend(newDrivePayload)
+    if (res.error) {
+      setFormError(res.error.message)
+      return
+    }
+
+    const created = res.data || newDrivePayload
+    setDrives((prev) => [created, ...prev])
     setFormState(INITIAL_DRIVE_FORM)
     setFormError('')
     setIsCreateOpen(false)
+  }
+
+  const handleUpdateDriveStatus = async (drive, nextStatus) => {
+    setErrorMsg('')
+    const updatedPayload = { ...drive, status: nextStatus }
+    const res = await updateDriveInBackend(updatedPayload)
+    if (res.error) {
+      setErrorMsg(res.error.message)
+      return
+    }
+    const updated = res.data || updatedPayload
+    setDrives((prev) => prev.map((d) => (d.id === drive.id ? updated : d)))
+    setSelectedDrive(updated)
+  }
+
+  const handleDeleteDrive = async (driveId) => {
+    setErrorMsg('')
+    const res = await deleteDriveInBackend(driveId)
+    if (res.error) {
+      setErrorMsg(res.error.message)
+      return
+    }
+    setDrives((prev) => prev.filter((d) => d.id !== driveId))
+    setSelectedDrive(null)
   }
 
   return (
@@ -117,7 +177,7 @@ export default function DrivesPage() {
             Campus Placement Drives
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Coordinate sample recruitment drives, eligibility rules, and
+            Coordinate campus recruitment drives, eligibility rules, and
             applicant progress across product and service recruiters.
           </p>
         </div>
@@ -128,14 +188,28 @@ export default function DrivesPage() {
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2.5 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-[#0B1E3D]"
         >
           <Plus className="h-4 w-4" />
-          Create Sample Drive
+          Create Placement Drive
         </button>
       </div>
 
       <IllustrativeBanner
-        title="Illustrative Sample Drives"
-        description="Drives, applicant counts, and eligibility summaries shown below are sample planning scenarios—not verified live company openings or fixed CTC packages."
+        title={
+          isSupabaseConfigured
+            ? 'Supabase Connected'
+            : 'Illustrative Sample Drives'
+        }
+        description={
+          isSupabaseConfigured
+            ? 'Placement drives and applicant counts below are synced with your Supabase database.'
+            : 'Drives and applicant counts below are sample planning scenarios in local dev mode.'
+        }
       />
+
+      {errorMsg && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+          {errorMsg}
+        </div>
+      )}
 
       {/* Search & Status Filters */}
       <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:p-5">
@@ -173,68 +247,84 @@ export default function DrivesPage() {
       </div>
 
       {/* Drives Grid */}
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-        {filteredDrives.map((drive) => {
-          const companyObj = companyLookup.get(drive.companySlug)
-          return (
-            <article
-              key={drive.id}
-              className="flex flex-col rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  {companyObj ? (
-                    <CompanyLogo company={companyObj} />
-                  ) : (
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-[#2563EB]">
-                      <Briefcase className="h-5 w-5" />
+      {loading ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+          Loading placement drives...
+        </div>
+      ) : filteredDrives.length > 0 ? (
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+          {filteredDrives.map((drive) => {
+            const companyObj = companyLookup.get(drive.companySlug)
+            return (
+              <article
+                key={drive.id}
+                className="flex flex-col rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    {companyObj ? (
+                      <CompanyLogo company={companyObj} />
+                    ) : (
+                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-[#2563EB]">
+                        <Briefcase className="h-5 w-5" />
+                      </div>
+                    )}
+                    <div>
+                      <p className="font-display text-base font-bold text-[#0B1E3D]">
+                        {drive.companyName}
+                      </p>
+                      <p className="text-[11px] font-medium text-[#2563EB]">
+                        {drive.companyType}
+                      </p>
                     </div>
-                  )}
-                  <div>
-                    <p className="font-display text-base font-bold text-[#0B1E3D]">
-                      {drive.companyName}
-                    </p>
-                    <p className="text-[11px] font-medium text-[#2563EB]">
-                      {drive.companyType}
-                    </p>
                   </div>
+
+                  <StatusBadge status={drive.status} />
                 </div>
 
-                <StatusBadge status={drive.status} />
-              </div>
+                <h2 className="mt-4 text-sm font-bold text-slate-900">
+                  {drive.role}
+                </h2>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+                  {drive.eligibilitySummary}
+                </p>
 
-              <h2 className="mt-4 text-sm font-bold text-slate-900">
-                {drive.role}
-              </h2>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
-                {drive.eligibilitySummary}
-              </p>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3.5 text-xs text-slate-500">
+                  <span className="inline-flex items-center gap-1.5">
+                    <CalendarDays className="h-3.5 w-3.5 text-[#2563EB]" />
+                    {drive.driveDate}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+                    <Users className="h-3.5 w-3.5 text-slate-400" />
+                    {drive.applicantsCount} applicants
+                  </span>
+                </div>
 
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3.5 text-xs text-slate-500">
-                <span className="inline-flex items-center gap-1.5">
-                  <CalendarDays className="h-3.5 w-3.5 text-[#2563EB]" />
-                  {drive.driveDate}
-                </span>
-                <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-                  <Users className="h-3.5 w-3.5 text-slate-400" />
-                  {drive.applicantsCount} applicants (Sample)
-                </span>
-              </div>
-
-              <div className="mt-4">
-                <button
-                  type="button"
-                  onClick={() => setSelectedDrive(drive)}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#F4F7FB] px-4 py-2 text-xs font-semibold text-[#0B1E3D] ring-1 ring-slate-200/80 transition hover:bg-[#2563EB] hover:text-white hover:ring-[#2563EB]"
-                >
-                  <Eye className="h-3.5 w-3.5" />
-                  View Drive Details
-                </button>
-              </div>
-            </article>
-          )
-        })}
-      </div>
+                <div className="mt-4">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDrive(drive)}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#F4F7FB] px-4 py-2 text-xs font-semibold text-[#0B1E3D] ring-1 ring-slate-200/80 transition hover:bg-[#2563EB] hover:text-white hover:ring-[#2563EB]"
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    View &amp; Manage Drive
+                  </button>
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+          <Briefcase className="mx-auto h-9 w-9 text-slate-300" />
+          <p className="font-display mt-3 text-base font-bold text-[#0B1E3D]">
+            No placement drives found
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            Create a placement drive or adjust your filters.
+          </p>
+        </div>
+      )}
 
       {/* Drive Detail Drawer */}
       {selectedDrive && (
@@ -248,7 +338,7 @@ export default function DrivesPage() {
             <div className="flex items-center justify-between border-b border-slate-100 bg-[#0B1E3D] px-6 py-5 text-white">
               <div>
                 <p className="text-xs font-medium text-blue-200">
-                  {selectedDrive.id} · Sample Drive Details
+                  Drive Details
                 </p>
                 <h2
                   id="drive-drawer-title"
@@ -269,7 +359,21 @@ export default function DrivesPage() {
 
             <div className="flex-1 space-y-5 overflow-y-auto p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <StatusBadge status={selectedDrive.status} />
+                <div className="flex items-center gap-2">
+                  <StatusBadge status={selectedDrive.status} />
+                  <select
+                    value={selectedDrive.status}
+                    onChange={(e) =>
+                      handleUpdateDriveStatus(selectedDrive, e.target.value)
+                    }
+                    aria-label="Update drive status"
+                    className="h-8 rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-700"
+                  >
+                    <option value="Upcoming">Upcoming</option>
+                    <option value="Active">Active</option>
+                    <option value="Completed">Completed</option>
+                  </select>
+                </div>
                 <span className="text-xs font-medium text-slate-500">
                   Drive Date: {selectedDrive.driveDate}
                 </span>
@@ -278,7 +382,7 @@ export default function DrivesPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-xl border border-slate-200/80 bg-[#F4F7FB] p-3.5">
                   <p className="text-[11px] font-medium text-slate-500">
-                    Sample Applicants
+                    Applicants
                   </p>
                   <p className="font-display mt-1 text-xl font-bold text-[#0B1E3D]">
                     {selectedDrive.applicantsCount}
@@ -286,7 +390,7 @@ export default function DrivesPage() {
                 </div>
                 <div className="rounded-xl border border-slate-200/80 bg-[#F4F7FB] p-3.5">
                   <p className="text-[11px] font-medium text-slate-500">
-                    Shortlisted (Sample)
+                    Shortlisted &amp; Beyond
                   </p>
                   <p className="font-display mt-1 text-xl font-bold text-[#2563EB]">
                     {selectedDrive.shortlistedCount}
@@ -305,7 +409,7 @@ export default function DrivesPage() {
 
               <div>
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Illustrative Eligibility Criteria
+                  Eligibility Criteria
                 </h3>
                 <p className="mt-2 text-sm text-slate-700">
                   {selectedDrive.eligibilitySummary}
@@ -341,8 +445,8 @@ export default function DrivesPage() {
                 </ol>
               </div>
 
-              {companyLookup.has(selectedDrive.companySlug) && (
-                <div className="border-t border-slate-100 pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                {companyLookup.has(selectedDrive.companySlug) ? (
                   <Link
                     to={`/companies/${selectedDrive.companySlug}`}
                     className="inline-flex items-center gap-2 text-xs font-semibold text-[#2563EB] hover:underline"
@@ -350,14 +454,25 @@ export default function DrivesPage() {
                     Open {selectedDrive.companyName} Prep Profile
                     <ExternalLink className="h-3.5 w-3.5" />
                   </Link>
-                </div>
-              )}
+                ) : (
+                  <span />
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => handleDeleteDrive(selectedDrive.id)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-600 hover:text-white"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete Drive
+                </button>
+              </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* Create Sample Drive Modal */}
+      {/* Create Drive Modal */}
       {isCreateOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs"
@@ -373,7 +488,7 @@ export default function DrivesPage() {
                   id="create-drive-title"
                   className="font-display text-base font-bold"
                 >
-                  Create Sample Drive (Local Preview)
+                  Create Placement Drive
                 </h2>
               </div>
               <button
@@ -436,7 +551,7 @@ export default function DrivesPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
-                  Sample Role Title *
+                  Role Title *
                 </label>
                 <input
                   type="text"
@@ -465,7 +580,7 @@ export default function DrivesPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">
-                    Min Sample CGPA
+                    Min CGPA
                   </label>
                   <input
                     type="number"
@@ -534,7 +649,7 @@ export default function DrivesPage() {
                   onChange={(e) =>
                     setFormState({ ...formState, overview: e.target.value })
                   }
-                  placeholder="Optional sample workflow notes..."
+                  placeholder="Optional drive workflow notes..."
                   className="mt-1 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[#2563EB]"
                 />
               </div>
@@ -554,7 +669,7 @@ export default function DrivesPage() {
                   type="submit"
                   className="rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0B1E3D]"
                 >
-                  Create Sample Drive
+                  Create Drive
                 </button>
               </div>
             </form>

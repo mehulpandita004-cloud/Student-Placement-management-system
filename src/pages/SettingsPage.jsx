@@ -7,10 +7,14 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import IllustrativeBanner from '../components/common/IllustrativeBanner'
 import { DEFAULT_SETTINGS } from '../data/mockWorkspaceData'
 import { isSupabaseConfigured } from '../lib/supabase'
+import {
+  fetchSettingsFromBackend,
+  saveSettingsInBackend,
+} from '../services/placementService'
 
 const TEMPLATE_LABELS = {
   newDrive: 'New Drive Announcement',
@@ -22,31 +26,59 @@ export default function SettingsPage() {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS)
   const [activeTemplateKey, setActiveTemplateKey] = useState('newDrive')
   const [saveMessage, setSaveMessage] = useState('')
-  const [supabaseCheckMessage, setSupabaseCheckMessage] = useState('')
+  const [errorMsg, setErrorMsg] = useState('')
+  const [saving, setSaving] = useState(false)
 
-  const handleSavePreview = (e) => {
-    e.preventDefault()
-    setSaveMessage(
-      'Settings updated in local browser state (preview mode — no backend write performed).'
-    )
-  }
+  useEffect(() => {
+    if (!isSupabaseConfigured) return
+    let active = true
 
-  const handleTestSupabasePreview = () => {
-    if (isSupabaseConfigured) {
-      setSupabaseCheckMessage(
-        'Environment variables VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are detected.'
-      )
-    } else {
-      setSupabaseCheckMessage(
-        'Supabase is not yet configured in .env. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY locally to enable live database & auth.'
-      )
+    fetchSettingsFromBackend().then((res) => {
+      if (!active) return
+      if (res.error) {
+        setErrorMsg(res.error.message)
+      } else if (res.data) {
+        setSettings((prev) => ({
+          ...prev,
+          policy: res.data.policy,
+          geminiAi: res.data.geminiAi,
+          templates: res.data.templates
+            ? { ...prev.templates, ...res.data.templates }
+            : prev.templates,
+        }))
+      }
+    })
+
+    return () => {
+      active = false
     }
+  }, [])
+
+  const handleSaveSettings = async (e) => {
+    e.preventDefault()
+    setSaveMessage('')
+    setErrorMsg('')
+    setSaving(true)
+
+    const res = await saveSettingsInBackend(settings)
+    setSaving(false)
+
+    if (res.error) {
+      setErrorMsg(res.error.message)
+      return
+    }
+
+    setSaveMessage(
+      res.mode === 'supabase'
+        ? 'Platform settings saved to Supabase.'
+        : 'Settings updated in local browser state (dev mode).'
+    )
   }
 
   const handleReset = () => {
     setSettings(DEFAULT_SETTINGS)
-    setSaveMessage('Settings restored to default preview values.')
-    setSupabaseCheckMessage('')
+    setSaveMessage('')
+    setErrorMsg('')
   }
 
   const previewTemplateText = settings.templates[activeTemplateKey]
@@ -58,7 +90,7 @@ export default function SettingsPage() {
 
   return (
     <form
-      onSubmit={handleSavePreview}
+      onSubmit={handleSaveSettings}
       className="animate-fade-slide-up space-y-6"
     >
       {/* Header */}
@@ -84,18 +116,33 @@ export default function SettingsPage() {
           </button>
           <button
             type="submit"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-[#0B1E3D]"
+            disabled={saving}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-[#0B1E3D] disabled:opacity-60"
           >
             <Save className="h-3.5 w-3.5" />
-            Save Preview Settings
+            {saving ? 'Saving...' : 'Save Settings'}
           </button>
         </div>
       </div>
 
       <IllustrativeBanner
-        title="Configurable Preview Controls"
-        description="Changes here update local React state for previewing policy workflows. No API keys or secrets are stored or transmitted by the frontend."
+        title={
+          isSupabaseConfigured
+            ? 'Supabase Connected'
+            : 'Local Dev Preview Controls'
+        }
+        description={
+          isSupabaseConfigured
+            ? 'Changes saved here persist to the platform_settings table in Supabase (Admin role required by RLS).'
+            : 'Changes update local React state in dev mode. No secret keys are stored in frontend code.'
+        }
       />
+
+      {errorMsg && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+          {errorMsg}
+        </div>
+      )}
 
       {saveMessage && (
         <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
@@ -240,7 +287,6 @@ export default function SettingsPage() {
 
         {/* Supabase & Gemini AI Readiness */}
         <section className="space-y-6 lg:col-span-6">
-          {/* Supabase Card */}
           <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
@@ -256,88 +302,27 @@ export default function SettingsPage() {
                     : 'bg-amber-50 text-amber-700 ring-amber-200'
                 }`}
               >
-                {isSupabaseConfigured
-                  ? 'Env Configured'
-                  : 'Preview Mode (Not Connected)'}
+                {isSupabaseConfigured ? 'Connected' : 'Not Configured'}
               </span>
             </div>
 
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">
-                  Supabase Project URL (Preview Field)
-                </label>
-                <input
-                  type="text"
-                  value={settings.supabasePreview.projectUrl}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      supabasePreview: {
-                        ...settings.supabasePreview,
-                        projectUrl: e.target.value,
-                      },
-                    })
-                  }
-                  placeholder="https://your-project-id.supabase.co"
-                  className="mt-1 h-9 w-full rounded-xl border border-slate-200 px-3 text-xs outline-none focus:border-[#2563EB]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">
-                  VITE_SUPABASE_ANON_KEY (Set in .env)
-                </label>
-                <input
-                  type="password"
-                  value={settings.supabasePreview.anonKeyPlaceholder}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      supabasePreview: {
-                        ...settings.supabasePreview,
-                        anonKeyPlaceholder: e.target.value,
-                      },
-                    })
-                  }
-                  placeholder="Configured via .env only"
-                  className="mt-1 h-9 w-full rounded-xl border border-slate-200 px-3 text-xs outline-none focus:border-[#2563EB]"
-                />
-              </div>
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={handleTestSupabasePreview}
-                className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-[#0B1E3D] transition hover:border-blue-200 hover:bg-blue-50"
-              >
-                Check Environment Status
-              </button>
-              <span className="text-[11px] text-slate-400">
-                Real keys belong in local <code>.env</code>, never committed to
-                code.
-              </span>
-            </div>
-
-            {supabaseCheckMessage && (
-              <p className="mt-3 rounded-xl border border-blue-100 bg-blue-50/70 px-3.5 py-2 text-xs text-[#142B4D]">
-                {supabaseCheckMessage}
-              </p>
-            )}
+            <p className="mt-3 text-xs leading-relaxed text-slate-600">
+              {isSupabaseConfigured
+                ? 'Supabase URL and anon key are configured via environment variables. Row-Level Security enforces student and admin permissions on every query.'
+                : 'Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your environment to connect Supabase Auth and PostgreSQL.'}
+            </p>
           </div>
 
-          {/* Gemini AI Integration Card */}
           <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <Sparkles className="h-5 w-5 text-[#2563EB]" />
                 <h2 className="font-display text-base font-bold text-[#0B1E3D]">
-                  Gemini AI Capabilities (Planned Stage)
+                  Gemini AI Capabilities
                 </h2>
               </div>
               <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#2563EB]">
-                Server-Side Proxy Recommended
+                Server-Side Edge Function
               </span>
             </div>
 
@@ -345,18 +330,18 @@ export default function SettingsPage() {
               {[
                 {
                   key: 'enableMatcherPreview',
-                  label: 'AI Company Matching Preview',
+                  label: 'AI Company Matching',
                   desc: 'Show interactive skill & branch matcher on Companies Explorer',
                 },
                 {
                   key: 'enableResumeInsightsPreview',
                   label: 'AI Resume Readiness Insights',
-                  desc: 'Enable resume skill-gap feedback workflow once API proxy is linked',
+                  desc: 'Enable resume skill-gap feedback via Edge Function proxy',
                 },
                 {
                   key: 'enableEligibilitySummaries',
                   label: 'Automated Eligibility Summaries',
-                  desc: 'Generate placement cell cohort readiness digests via Gemini API',
+                  desc: 'Generate placement cell cohort readiness digests',
                 },
               ].map(({ key, label, desc }) => (
                 <label
@@ -400,7 +385,7 @@ export default function SettingsPage() {
                 Notification Templates
               </h2>
               <p className="text-xs text-slate-500">
-                Customize preview message drafts with tokens like{' '}
+                Customize message drafts with tokens like{' '}
                 <code>{'{{student_name}}'}</code>,{' '}
                 <code>{'{{company_name}}'}</code>, and{' '}
                 <code>{'{{drive_date}}'}</code>.

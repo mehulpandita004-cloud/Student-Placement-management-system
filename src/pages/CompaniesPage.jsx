@@ -28,7 +28,7 @@ export default function CompaniesPage() {
   const [savedOnly, setSavedOnly] = useState(false)
   const [activeAiTool, setActiveAiTool] = useState(null)
 
-  const { savedSlugs, toggleBookmark, isBookmarked, storageMode } =
+  const { savedSlugs, toggleBookmark, isBookmarked, bookmarkError, storageMode } =
     useBookmarkedCompanies()
 
   const industryOptions = useMemo(() => {
@@ -157,6 +157,12 @@ export default function CompaniesPage() {
         </section>
 
         <section className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+          {bookmarkError && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800">
+              {bookmarkError}
+            </div>
+          )}
+
           {/* AI Tools: Company Matcher & Resume Analyzer */}
           {activeAiTool === 'matcher' && (
             <AiCompanyMatcher companies={COMPANIES_DATA} />

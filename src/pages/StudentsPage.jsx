@@ -58,8 +58,14 @@ const EMPTY_FORM = {
 }
 
 export default function StudentsPage() {
-  const [students, setStudents] = useState(SAMPLE_STUDENTS)
-  const [backendMode, setBackendMode] = useState('preview')
+  const [students, setStudents] = useState(
+    isSupabaseConfigured ? [] : SAMPLE_STUDENTS
+  )
+  const [backendMode, setBackendMode] = useState(
+    isSupabaseConfigured ? 'supabase' : 'preview'
+  )
+  const [loading, setLoading] = useState(isSupabaseConfigured)
+  const [backendError, setBackendError] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedBranch, setSelectedBranch] = useState('All')
   const [minCgpa, setMinCgpa] = useState('0')
@@ -84,12 +90,13 @@ export default function StudentsPage() {
     let active = true
     fetchStudentsFromBackend().then((result) => {
       if (!active) return
-      if (result.mode === 'supabase' && Array.isArray(result.data)) {
+      if (result.error) {
+        setBackendError(result.error.message)
+      } else if (Array.isArray(result.data)) {
         setBackendMode('supabase')
-        if (result.data.length > 0) {
-          setStudents(result.data)
-        }
+        setStudents(result.data)
       }
+      setLoading(false)
     })
     return () => {
       active = false
@@ -215,12 +222,20 @@ export default function StudentsPage() {
 
     if (editingId) {
       const res = await updateStudentInBackend(payload)
+      if (res.error) {
+        setFormError(res.error.message)
+        return
+      }
       const updated = res.data || payload
       setStudents((prev) =>
         prev.map((item) => (item.id === editingId ? updated : item))
       )
     } else {
       const res = await createStudentInBackend(payload)
+      if (res.error) {
+        setFormError(res.error.message)
+        return
+      }
       const created = res.data || payload
       setStudents((prev) => [created, ...prev])
     }
@@ -233,7 +248,12 @@ export default function StudentsPage() {
 
   const handleConfirmDelete = async () => {
     if (!studentToDelete) return
-    await deleteStudentInBackend(studentToDelete.id)
+    const res = await deleteStudentInBackend(studentToDelete.id)
+    if (res?.error) {
+      setBackendError(res.error.message)
+      setStudentToDelete(null)
+      return
+    }
     setStudents((prev) => prev.filter((s) => s.id !== studentToDelete.id))
     setStudentToDelete(null)
   }
@@ -250,6 +270,13 @@ export default function StudentsPage() {
   const handleConfirmCsvImport = async () => {
     if (csvPreview.students.length === 0) return
     const res = await bulkImportStudentsInBackend(csvPreview.students)
+    if (res.error) {
+      setCsvPreview((prev) => ({
+        ...prev,
+        errors: [res.error.message],
+      }))
+      return
+    }
     const imported = res.data || csvPreview.students
 
     setStudents((prev) => {
@@ -320,10 +347,22 @@ export default function StudentsPage() {
         }
         description={
           backendMode === 'supabase'
-            ? 'Student CRUD and bulk CSV imports are connected to your configured Supabase PostgreSQL database.'
-            : 'Student profiles, CGPA records, and placement tracks below are sample 2026–27 batch records in local state. Configure Supabase in .env to persist changes.'
+            ? 'Student CRUD and bulk CSV imports are synced with your Supabase PostgreSQL database.'
+            : 'Student profiles, CGPA records, and placement tracks below are sample 2026–27 batch records in local dev mode.'
         }
       />
+
+      {backendError && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+          {backendError}
+        </div>
+      )}
+
+      {loading && (
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500">
+          Loading students from Supabase...
+        </div>
+      )}
 
       {/* Summary KPIs */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

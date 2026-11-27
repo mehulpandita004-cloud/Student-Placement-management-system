@@ -5,29 +5,29 @@ import {
   Info,
   Lock,
   Mail,
-  ShieldCheck,
-  User,
 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { DEFAULT_DEMO_ROLE, DEMO_PROFILES } from '../config/demoAuth'
+import {
+  DEFAULT_DEMO_ROLE,
+  getHomeRouteForRole,
+} from '../config/demoAuth'
 import { useAuth } from '../context/useAuth'
 
 export default function LoginPage() {
-  const { signIn, enterDemoSession, isSupabaseConfigured } = useAuth()
+  const {
+    signIn,
+    enterDemoSession,
+    isSupabaseConfigured,
+    isDemoModeAllowed,
+  } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
 
-  const [role, setRole] = useState(DEFAULT_DEMO_ROLE)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
   const [submitting, setSubmitting] = useState(false)
-
-  const getRedirectPath = (selectedRole) =>
-    location.state?.from ||
-    DEMO_PROFILES[selectedRole]?.defaultRoute ||
-    '/admin'
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -39,7 +39,10 @@ export default function LoginPage() {
     }
 
     setSubmitting(true)
-    const { error } = await signIn({ email: email.trim(), password })
+    const { error, profile } = await signIn({
+      email: email.trim(),
+      password,
+    })
     setSubmitting(false)
 
     if (error) {
@@ -47,15 +50,23 @@ export default function LoginPage() {
       return
     }
 
-    navigate(getRedirectPath(role), { replace: true })
+    const userRole = profile?.role === 'admin' ? 'admin' : 'student'
+    const fallbackRoute = getHomeRouteForRole(userRole)
+    const requestedFrom = location.state?.from
+
+    // Never redirect a student back into an admin-only route
+    const targetRoute =
+      userRole === 'admin' && requestedFrom ? requestedFrom : fallbackRoute
+
+    navigate(targetRoute, { replace: true })
   }
 
-  const handleDemoEnter = () => {
+  const handleDevDemoEnter = (role) => {
     enterDemoSession({
       email: email.trim() || undefined,
       role,
     })
-    navigate(getRedirectPath(role), { replace: true })
+    navigate(getHomeRouteForRole(role), { replace: true })
   }
 
   return (
@@ -83,64 +94,42 @@ export default function LoginPage() {
         <div className="animate-fade-slide-up w-full max-w-md overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xl shadow-[#142B4D]/8">
           <div className="bg-gradient-to-r from-[#0B1E3D] to-[#1D3E73] px-6 py-6 text-white sm:px-8">
             <h1 className="font-display text-2xl font-bold tracking-tight">
-              Welcome Back
+              Sign In to PlaceMate AI
             </h1>
             <p className="mt-1 text-xs text-blue-100/85">
-              Sign in to access your PlaceMate AI placement workspace.
+              Sign in with your institutional account to access your student or
+              placement officer workspace.
             </p>
           </div>
 
           <div className="p-6 sm:p-8">
-            {/* Role Toggle */}
-            <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#F4F7FB] p-1">
-              {[
-                { id: 'student', label: 'Student', icon: User },
-                { id: 'admin', label: 'Placement Cell', icon: ShieldCheck },
-              ].map(({ id, label, icon: Icon }) => {
-                const active = role === id
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setRole(id)}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
-                      active
-                        ? 'bg-white text-[#0B1E3D] shadow-2xs'
-                        : 'text-slate-500 hover:text-[#0B1E3D]'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5 text-[#2563EB]" />
-                    {label}
-                  </button>
-                )
-              })}
-            </div>
-
-            {/* Auth Mode Notice */}
-            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-blue-100 bg-blue-50/70 px-3.5 py-2.5 text-[11px] leading-relaxed text-[#142B4D]">
-              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2563EB]" />
-              <p>
-                {isSupabaseConfigured
-                  ? 'Supabase Auth is configured and active.'
-                  : 'Supabase Auth is not configured in .env yet. You can preview the portal with Demo Sign-In below.'}
-              </p>
-            </div>
+            {!isSupabaseConfigured && (
+              <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-[11px] leading-relaxed text-amber-900">
+                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                <p>
+                  Supabase environment variables are not configured in this
+                  build. Add <code>VITE_SUPABASE_URL</code> and{' '}
+                  <code>VITE_SUPABASE_ANON_KEY</code> to enable authentication.
+                </p>
+              </div>
+            )}
 
             {errorMsg && (
-              <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+              <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
                 {errorMsg}
               </p>
             )}
 
-            <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
-                  Institutional Email
+                  Email Address
                 </label>
                 <div className="relative mt-1.5">
                   <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
                   <input
                     type="email"
+                    autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="name@campus.edu"
@@ -157,6 +146,7 @@ export default function LoginPage() {
                   <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
                   <input
                     type="password"
+                    autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter password"
@@ -175,24 +165,28 @@ export default function LoginPage() {
               </button>
             </form>
 
-            {!isSupabaseConfigured && (
-              <button
-                type="button"
-                onClick={handleDemoEnter}
-                className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-[#F4F7FB] text-xs font-semibold text-[#0B1E3D] transition hover:border-blue-200 hover:bg-blue-50"
-              >
-                Continue as {role === 'admin' ? 'TPO Admin' : 'Student'} (Preview
-                Demo)
-              </button>
+            {isDemoModeAllowed && (
+              <div className="mt-4 space-y-2 border-t border-slate-100 pt-4">
+                <p className="text-center text-[11px] font-medium text-slate-400">
+                  Local Dev Only (Supabase Unconfigured)
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handleDevDemoEnter(DEFAULT_DEMO_ROLE)}
+                  className="inline-flex h-9 w-full items-center justify-center rounded-xl border border-slate-200 bg-[#F4F7FB] text-xs font-semibold text-[#0B1E3D] transition hover:border-blue-200 hover:bg-blue-50"
+                >
+                  Continue in Dev Demo Mode ({DEFAULT_DEMO_ROLE})
+                </button>
+              </div>
             )}
 
             <p className="mt-6 text-center text-xs text-slate-500">
-              New to PlaceMate AI?{' '}
+              New student?{' '}
               <Link
                 to="/register"
                 className="font-semibold text-[#2563EB] hover:underline"
               >
-                Create an account
+                Create student account
               </Link>
             </p>
           </div>

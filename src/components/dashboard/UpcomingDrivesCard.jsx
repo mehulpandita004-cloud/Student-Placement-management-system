@@ -23,8 +23,16 @@ export default function UpcomingDrivesCard({ drives }) {
       </div>
 
       <div className="mt-4 flex-1 space-y-3.5">
+        {drives.length === 0 && (
+          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-6 text-center text-xs text-slate-500">
+            No active or upcoming placement drives yet.
+          </div>
+        )}
         {drives.map((drive) => {
-          const pct = Math.round((drive.appliedCount / drive.eligibleCount) * 100)
+          const pct = Math.min(
+            100,
+            Math.round((drive.appliedCount / Math.max(drive.eligibleCount, 1)) * 100)
+          )
 
           return (
             <div

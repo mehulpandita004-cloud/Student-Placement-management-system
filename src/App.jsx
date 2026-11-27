@@ -1,5 +1,9 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
-import { GuestOnlyRoute, ProtectedRoute } from './components/auth/RouteGuards'
+import {
+  AdminRoute,
+  GuestOnlyRoute,
+  ProtectedRoute,
+} from './components/auth/RouteGuards'
 import AppLayout from './components/layout/AppLayout'
 import { AuthProvider } from './context/AuthContext'
 import AnalyticsPage from './pages/AnalyticsPage'
@@ -12,6 +16,7 @@ import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import SettingsPage from './pages/SettingsPage'
+import StudentPortalPage from './pages/StudentPortalPage'
 import StudentsPage from './pages/StudentsPage'
 
 export default function App() {
@@ -38,12 +43,20 @@ export default function App() {
           />
           <Route path="/companies" element={<CompaniesPage />} />
           <Route path="/companies/:slug" element={<CompanyProfilePage />} />
+          <Route
+            path="/portal"
+            element={
+              <ProtectedRoute>
+                <StudentPortalPage />
+              </ProtectedRoute>
+            }
+          />
 
           <Route
             element={
-              <ProtectedRoute>
+              <AdminRoute>
                 <AppLayout />
-              </ProtectedRoute>
+              </AdminRoute>
             }
           >
             <Route path="/admin" element={<DashboardPage />} />
