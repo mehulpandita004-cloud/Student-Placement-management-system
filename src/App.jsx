@@ -13,6 +13,7 @@ import CompanyProfilePage from './pages/CompanyProfilePage'
 import DashboardPage from './pages/DashboardPage'
 import DrivesPage from './pages/DrivesPage'
 import LandingPage from './pages/LandingPage'
+import AiAssistantPage from './pages/AiAssistantPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import SettingsPage from './pages/SettingsPage'
@@ -64,6 +65,7 @@ export default function App() {
             <Route path="/drives" element={<DrivesPage />} />
             <Route path="/applications" element={<ApplicationsPage />} />
             <Route path="/analytics" element={<AnalyticsPage />} />
+            <Route path="/ai-assistant" element={<AiAssistantPage />} />
             <Route path="/settings" element={<SettingsPage />} />
           </Route>
 

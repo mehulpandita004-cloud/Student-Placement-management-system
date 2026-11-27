@@ -10,6 +10,7 @@ const ROUTE_TITLES = {
   '/drives': 'Placement Drives',
   '/applications': 'Applications & Shortlisting',
   '/analytics': 'Placement Analytics',
+  '/ai-assistant': 'AI Assistant',
   '/settings': 'Platform Settings',
 }
 

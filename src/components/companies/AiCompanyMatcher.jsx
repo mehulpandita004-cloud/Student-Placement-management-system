@@ -1,7 +1,15 @@
-import { ArrowRight, CheckCircle2, Plus, Sparkles, X } from 'lucide-react'
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  Plus,
+  Sparkles,
+  X,
+} from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BRANCH_OPTIONS, INTEREST_OPTIONS } from '../../data/companiesData'
+import { matchCompaniesWithAi } from '../../services/geminiService'
 import CompanyLogo from './CompanyLogo'
 
 const QUICK_SKILLS = [
@@ -32,9 +40,7 @@ function computeMatchScore(company, { skills, cgpa, branch, interests }) {
       ? matchedSkills.length / Math.min(normalizedSkills.length, 4)
       : 0
   const skillScore = Math.min(1, skillRatio) * 45
-
   const branchScore = company.preferredBranches.includes(branch) ? 20 : 8
-
   const matchedInterests = interests.filter((i) =>
     company.interests.includes(i)
   )
@@ -63,10 +69,6 @@ function computeMatchScore(company, { skills, cgpa, branch, interests }) {
   }
 }
 
-/**
- * Interactive AI-ready company matching preview.
- * Runs client-side heuristic scoring today and is structured for future Gemini API integration.
- */
 export default function AiCompanyMatcher({ companies }) {
   const [selectedSkills, setSelectedSkills] = useState([
     'Data Structures & Algorithms',
@@ -80,6 +82,10 @@ export default function AiCompanyMatcher({ companies }) {
     'Software Engineering',
     'Data & AI',
   ])
+
+  const [aiMatches, setAiMatches] = useState(null)
+  const [aiLoading, setAiLoading] = useState(false)
+  const [aiError, setAiError] = useState('')
 
   const toggleSkill = (skill) => {
     setSelectedSkills((prev) =>
@@ -105,7 +111,7 @@ export default function AiCompanyMatcher({ companies }) {
     )
   }
 
-  const recommendations = useMemo(() => {
+  const fallbackRecommendations = useMemo(() => {
     return companies
       .map((company) =>
         computeMatchScore(company, {
@@ -119,6 +125,54 @@ export default function AiCompanyMatcher({ companies }) {
       .slice(0, 4)
   }, [companies, selectedSkills, cgpa, branch, selectedInterests])
 
+  const handleRunGeminiMatch = async () => {
+    setAiLoading(true)
+    setAiError('')
+
+    const res = await matchCompaniesWithAi({
+      profile: {
+        skills: selectedSkills,
+        cgpa,
+        branch,
+        interests: selectedInterests,
+      },
+      companies: companies.map((c) => ({
+        slug: c.slug,
+        name: c.name,
+        industry: c.industry,
+        companyType: c.companyType,
+        requiredSkills: c.requiredSkills,
+        interests: c.interests,
+      })),
+    })
+
+    setAiLoading(false)
+
+    if (res.error) {
+      setAiError(res.error)
+      return
+    }
+
+    const companyMap = new Map(companies.map((c) => [c.slug, c]))
+    const mapped = res.matches
+      .map((item) => {
+        const company = companyMap.get(item.slug)
+        if (!company) return null
+        return {
+          company,
+          score: Number(item.score) || 0,
+          reason: item.reason || '',
+          matchedSkills: [],
+        }
+      })
+      .filter(Boolean)
+      .slice(0, 4)
+
+    setAiMatches(mapped)
+  }
+
+  const displayedMatches = aiMatches || fallbackRecommendations
+
   return (
     <section
       aria-labelledby="ai-matcher-heading"
@@ -128,7 +182,9 @@ export default function AiCompanyMatcher({ companies }) {
         <div>
           <div className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-[#2563EB] ring-1 ring-blue-200/80">
             <Sparkles className="h-3.5 w-3.5" />
-            <span>AI Company Matcher · Preview</span>
+            <span>
+              AI Company Matcher · {aiMatches ? 'Gemini AI Ranked' : 'Profile Filter'}
+            </span>
           </div>
           <h2
             id="ai-matcher-heading"
@@ -137,17 +193,32 @@ export default function AiCompanyMatcher({ companies }) {
             Match Your Profile with Suitable Companies
           </h2>
           <p className="mt-1 max-w-2xl text-sm text-slate-600">
-            Select your skills, CGPA, branch, and interests to preview
-            illustrative company recommendations. Live Gemini AI matching will
-            power personalized readiness insights in a future stage.
+            Select your skills, CGPA, branch, and interests, then click{' '}
+            <strong>Get Gemini AI Matches</strong> for tailored recommendations.
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={handleRunGeminiMatch}
+          disabled={aiLoading}
+          className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2.5 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-[#142B4D] disabled:opacity-60"
+        >
+          <Sparkles className="h-4 w-4" />
+          <span>{aiLoading ? 'Matching via Gemini...' : 'Get Gemini AI Matches'}</span>
+        </button>
       </div>
+
+      {aiError && (
+        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+          <span>{aiError}</span>
+        </div>
+      )}
 
       <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-12">
         {/* Left Inputs */}
         <div className="space-y-5 lg:col-span-6">
-          {/* CGPA & Branch */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label
@@ -190,7 +261,6 @@ export default function AiCompanyMatcher({ companies }) {
             </div>
           </div>
 
-          {/* Skills */}
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-[#142B4D]">
               Technical &amp; Soft Skills
@@ -257,7 +327,6 @@ export default function AiCompanyMatcher({ companies }) {
             )}
           </div>
 
-          {/* Interests */}
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-[#142B4D]">
               Career Interests
@@ -288,22 +357,28 @@ export default function AiCompanyMatcher({ companies }) {
         <div className="rounded-2xl border border-slate-200/80 bg-[#F4F7FB]/80 p-4 sm:p-5 lg:col-span-6">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-display text-sm font-bold text-[#142B4D]">
-              Top Illustrative Matches
+              {aiMatches ? 'Gemini AI Recommendations' : 'Profile Overlap Preview'}
             </h3>
-            <span className="text-[11px] font-medium text-slate-500">
-              Preview scoring · Not official eligibility
-            </span>
+            {aiMatches && (
+              <button
+                type="button"
+                onClick={() => setAiMatches(null)}
+                className="text-[11px] font-semibold text-[#2563EB] hover:underline"
+              >
+                Reset to filter view
+              </button>
+            )}
           </div>
 
           <div className="mt-3.5 space-y-3">
-            {recommendations.map(({ company, score, matchedSkills }) => (
+            {displayedMatches.map(({ company, score, matchedSkills, reason }) => (
               <div
                 key={company.slug}
                 className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white p-3.5 transition hover:border-blue-200 hover:shadow-xs"
               >
-                <div className="flex min-w-0 items-center gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
                   <CompanyLogo company={company} />
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <p className="font-display text-sm font-bold text-[#142B4D]">
                         {company.name}
@@ -315,12 +390,16 @@ export default function AiCompanyMatcher({ companies }) {
                     <p className="truncate text-xs text-slate-500">
                       {company.industry}
                     </p>
-                    {matchedSkills.length > 0 && (
+                    {reason ? (
+                      <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+                        {reason}
+                      </p>
+                    ) : matchedSkills.length > 0 ? (
                       <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700">
                         <CheckCircle2 className="h-3 w-3 shrink-0" />
                         Matches: {matchedSkills.slice(0, 3).join(', ')}
                       </p>
-                    )}
+                    ) : null}
                   </div>
                 </div>
 

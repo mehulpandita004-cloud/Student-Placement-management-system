@@ -20,6 +20,7 @@ const NAV_ITEMS = [
   { label: 'Placement Drives', to: '/drives', icon: Briefcase },
   { label: 'Applications', to: '/applications', icon: ClipboardList },
   { label: 'Analytics', to: '/analytics', icon: BarChart3 },
+  { label: 'AI Assistant', to: '/ai-assistant', icon: Sparkles },
   { label: 'Settings', to: '/settings', icon: Settings },
 ]
 
@@ -113,12 +114,12 @@ export default function Sidebar({ isOpen, onClose }) {
                 <span>Gemini AI Engine</span>
               </div>
               <span className="rounded-full bg-blue-500/20 px-2 py-0.5 text-[10px] font-medium text-blue-200">
-                Planned
+                {isSupabaseConfigured ? 'Connected' : 'Ready'}
               </span>
             </div>
             <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">
               {isSupabaseConfigured
-                ? 'Supabase connected.'
+                ? 'Supabase & Gemini AI Edge Function configured.'
                 : 'Using sample data. Connect Supabase in Settings when ready.'}
             </p>
           </div>
