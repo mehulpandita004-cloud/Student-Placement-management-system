@@ -183,7 +183,7 @@ export default function AiCompanyMatcher({ companies }) {
           <div className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-[#2563EB] ring-1 ring-blue-200/80">
             <Sparkles className="h-3.5 w-3.5" />
             <span>
-              AI Company Matcher · {aiMatches ? 'Gemini AI Ranked' : 'Profile Filter'}
+              AI Company Matcher · {aiMatches ? 'Smart Match Ranked' : 'Profile Filter'}
             </span>
           </div>
           <h2
@@ -194,7 +194,7 @@ export default function AiCompanyMatcher({ companies }) {
           </h2>
           <p className="mt-1 max-w-2xl text-sm text-slate-600">
             Select your skills, CGPA, branch, and interests, then click{' '}
-            <strong>Get Gemini AI Matches</strong> for tailored recommendations.
+            <strong>Generate Smart Matches</strong> for tailored demo recommendations.
           </p>
         </div>
 
@@ -205,7 +205,7 @@ export default function AiCompanyMatcher({ companies }) {
           className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2.5 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-[#142B4D] disabled:opacity-60"
         >
           <Sparkles className="h-4 w-4" />
-          <span>{aiLoading ? 'Matching via Gemini...' : 'Get Gemini AI Matches'}</span>
+          <span>{aiLoading ? 'Computing Matches...' : 'Generate Smart Matches'}</span>
         </button>
       </div>
 
@@ -357,7 +357,7 @@ export default function AiCompanyMatcher({ companies }) {
         <div className="rounded-2xl border border-slate-200/80 bg-[#F4F7FB]/80 p-4 sm:p-5 lg:col-span-6">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-display text-sm font-bold text-[#142B4D]">
-              {aiMatches ? 'Gemini AI Recommendations' : 'Profile Overlap Preview'}
+              {aiMatches ? 'Smart Match Recommendations' : 'Profile Overlap Preview'}
             </h3>
             {aiMatches && (
               <button

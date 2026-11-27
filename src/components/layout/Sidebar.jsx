@@ -11,7 +11,6 @@ import {
   X,
 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
-import { isSupabaseConfigured } from '../../lib/supabase'
 
 const NAV_ITEMS = [
   { label: 'Dashboard', to: '/admin', icon: LayoutDashboard, end: true },
@@ -111,17 +110,21 @@ export default function Sidebar({ isOpen, onClose }) {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-xs font-semibold text-blue-200">
                 <Sparkles className="h-3.5 w-3.5 text-blue-400" />
-                <span>Gemini AI Engine</span>
+                <span>Demo Workspace</span>
               </div>
-              <span className="rounded-full bg-blue-500/20 px-2 py-0.5 text-[10px] font-medium text-blue-200">
-                {isSupabaseConfigured ? 'Connected' : 'Ready'}
+              <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-medium text-emerald-200">
+                Active
               </span>
             </div>
             <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">
-              {isSupabaseConfigured
-                ? 'Supabase & Gemini AI Edge Function configured.'
-                : 'Using sample data. Connect Supabase in Settings when ready.'}
+              Demonstration dataset saved in browser localStorage.
             </p>
+            <NavLink
+              to="/portal"
+              className="mt-2.5 inline-flex w-full items-center justify-center rounded-lg bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-blue-600"
+            >
+              Switch to Student Portal
+            </NavLink>
           </div>
         </div>
       </aside>

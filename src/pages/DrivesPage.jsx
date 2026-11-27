@@ -9,19 +9,17 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import IllustrativeBanner from '../components/common/IllustrativeBanner'
 import StatusBadge from '../components/common/StatusBadge'
 import CompanyLogo from '../components/companies/CompanyLogo'
 import { BRANCH_OPTIONS, COMPANIES_DATA } from '../data/companiesData'
-import { SAMPLE_DRIVES } from '../data/mockWorkspaceData'
-import { isSupabaseConfigured } from '../lib/supabase'
 import {
-  createDriveInBackend,
-  deleteDriveInBackend,
-  fetchDrivesFromBackend,
-  updateDriveInBackend,
+  createDemoDrive,
+  deleteDemoDrive,
+  getDemoDrives,
+  updateDemoDrive,
 } from '../services/placementService'
 
 const DRIVE_STATUS_FILTERS = ['All', 'Active', 'Upcoming', 'Completed']
@@ -29,8 +27,9 @@ const DRIVE_STATUS_FILTERS = ['All', 'Active', 'Upcoming', 'Completed']
 const INITIAL_DRIVE_FORM = {
   companySlug: 'microsoft',
   role: '',
+  ctc: '18.0 LPA',
   driveDate: 'Dec 20, 2026',
-  status: 'Upcoming',
+  status: 'Active',
   minCgpa: '7.0',
   maxBacklogs: '0',
   branches: ['CSE', 'IT'],
@@ -38,34 +37,13 @@ const INITIAL_DRIVE_FORM = {
 }
 
 export default function DrivesPage() {
-  const [drives, setDrives] = useState(
-    isSupabaseConfigured ? [] : SAMPLE_DRIVES
-  )
-  const [loading, setLoading] = useState(isSupabaseConfigured)
-  const [errorMsg, setErrorMsg] = useState('')
+  const [drives, setDrives] = useState(() => getDemoDrives())
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
   const [selectedDrive, setSelectedDrive] = useState(null)
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [formState, setFormState] = useState(INITIAL_DRIVE_FORM)
   const [formError, setFormError] = useState('')
-
-  useEffect(() => {
-    if (!isSupabaseConfigured) return
-    let active = true
-    fetchDrivesFromBackend().then((res) => {
-      if (!active) return
-      if (res.error) {
-        setErrorMsg(res.error.message)
-      } else if (Array.isArray(res.data)) {
-        setDrives(res.data)
-      }
-      setLoading(false)
-    })
-    return () => {
-      active = false
-    }
-  }, [])
 
   const companyLookup = useMemo(() => {
     const map = new Map()
@@ -95,7 +73,7 @@ export default function DrivesPage() {
     }))
   }
 
-  const handleCreateDrive = async (e) => {
+  const handleCreateDrive = (e) => {
     e.preventDefault()
     const role = formState.role.trim()
     if (!role) {
@@ -117,6 +95,7 @@ export default function DrivesPage() {
       companyName: company ? company.name : 'Recruiter',
       companyType: company ? company.companyType : 'Product-based',
       role,
+      ctc: formState.ctc.trim() || '12.0 LPA',
       driveDate: formState.driveDate.trim() || 'TBD',
       status: formState.status,
       eligibilitySummary: `${formState.branches.join(', ')} · Min ${cgpaNum} CGPA · Max ${backlogNum} Backlog${backlogNum === 1 ? '' : 's'}`,
@@ -127,43 +106,26 @@ export default function DrivesPage() {
       shortlistedCount: 0,
       overview:
         formState.overview.trim() ||
-        'Campus recruitment drive configured by Placement Cell.',
+        'Campus recruitment drive configured in demonstration mode.',
       rounds: ['Online Assessment', 'Technical Interview', 'HR Discussion'],
     }
 
-    const res = await createDriveInBackend(newDrivePayload)
-    if (res.error) {
-      setFormError(res.error.message)
-      return
-    }
-
-    const created = res.data || newDrivePayload
+    const created = createDemoDrive(newDrivePayload)
     setDrives((prev) => [created, ...prev])
     setFormState(INITIAL_DRIVE_FORM)
     setFormError('')
     setIsCreateOpen(false)
   }
 
-  const handleUpdateDriveStatus = async (drive, nextStatus) => {
-    setErrorMsg('')
+  const handleUpdateDriveStatus = (drive, nextStatus) => {
     const updatedPayload = { ...drive, status: nextStatus }
-    const res = await updateDriveInBackend(updatedPayload)
-    if (res.error) {
-      setErrorMsg(res.error.message)
-      return
-    }
-    const updated = res.data || updatedPayload
+    const updated = updateDemoDrive(updatedPayload)
     setDrives((prev) => prev.map((d) => (d.id === drive.id ? updated : d)))
     setSelectedDrive(updated)
   }
 
-  const handleDeleteDrive = async (driveId) => {
-    setErrorMsg('')
-    const res = await deleteDriveInBackend(driveId)
-    if (res.error) {
-      setErrorMsg(res.error.message)
-      return
-    }
+  const handleDeleteDrive = (driveId) => {
+    deleteDemoDrive(driveId)
     setDrives((prev) => prev.filter((d) => d.id !== driveId))
     setSelectedDrive(null)
   }
@@ -177,8 +139,8 @@ export default function DrivesPage() {
             Campus Placement Drives
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Coordinate campus recruitment drives, eligibility rules, and
-            applicant progress across product and service recruiters.
+            Coordinate campus recruitment drives, salary packages, eligibility
+            rules, and applicant progress.
           </p>
         </div>
 
@@ -193,23 +155,9 @@ export default function DrivesPage() {
       </div>
 
       <IllustrativeBanner
-        title={
-          isSupabaseConfigured
-            ? 'Supabase Connected'
-            : 'Illustrative Sample Drives'
-        }
-        description={
-          isSupabaseConfigured
-            ? 'Placement drives and applicant counts below are synced with your Supabase database.'
-            : 'Drives and applicant counts below are sample planning scenarios in local dev mode.'
-        }
+        title="Demonstration Placement Drives"
+        description="Drives, CTC packages, and eligibility cutoffs below are sample demonstration data stored in browser localStorage. Newly created drives also appear immediately in the Student Portal."
       />
-
-      {errorMsg && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
-          {errorMsg}
-        </div>
-      )}
 
       {/* Search & Status Filters */}
       <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:p-5">
@@ -247,11 +195,7 @@ export default function DrivesPage() {
       </div>
 
       {/* Drives Grid */}
-      {loading ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-          Loading placement drives...
-        </div>
-      ) : filteredDrives.length > 0 ? (
+      {filteredDrives.length > 0 ? (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
           {filteredDrives.map((drive) => {
             const companyObj = companyLookup.get(drive.companySlug)
@@ -279,7 +223,14 @@ export default function DrivesPage() {
                     </div>
                   </div>
 
-                  <StatusBadge status={drive.status} />
+                  <div className="flex flex-col items-end gap-1.5">
+                    <StatusBadge status={drive.status} />
+                    {drive.ctc && (
+                      <span className="rounded-md bg-[#0B1E3D] px-2 py-0.5 text-[10px] font-bold text-white">
+                        {drive.ctc}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <h2 className="mt-4 text-sm font-bold text-slate-900">
@@ -338,7 +289,7 @@ export default function DrivesPage() {
             <div className="flex items-center justify-between border-b border-slate-100 bg-[#0B1E3D] px-6 py-5 text-white">
               <div>
                 <p className="text-xs font-medium text-blue-200">
-                  Drive Details
+                  Drive Details {selectedDrive.ctc ? `· ${selectedDrive.ctc}` : ''}
                 </p>
                 <h2
                   id="drive-drawer-title"
@@ -542,26 +493,42 @@ export default function DrivesPage() {
                     }
                     className="mt-1 h-9 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-[#2563EB]"
                   >
-                    <option value="Upcoming">Upcoming</option>
                     <option value="Active">Active</option>
+                    <option value="Upcoming">Upcoming</option>
                     <option value="Completed">Completed</option>
                   </select>
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">
-                  Role Title *
-                </label>
-                <input
-                  type="text"
-                  value={formState.role}
-                  onChange={(e) =>
-                    setFormState({ ...formState, role: e.target.value })
-                  }
-                  placeholder="e.g. Associate Cloud Engineer"
-                  className="mt-1 h-9 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-[#2563EB]"
-                />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Role Title *
+                  </label>
+                  <input
+                    type="text"
+                    value={formState.role}
+                    onChange={(e) =>
+                      setFormState({ ...formState, role: e.target.value })
+                    }
+                    placeholder="e.g. Associate Cloud Engineer"
+                    className="mt-1 h-9 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-[#2563EB]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Package (CTC)
+                  </label>
+                  <input
+                    type="text"
+                    value={formState.ctc}
+                    onChange={(e) =>
+                      setFormState({ ...formState, ctc: e.target.value })
+                    }
+                    placeholder="e.g. 18.0 LPA"
+                    className="mt-1 h-9 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-[#2563EB]"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

@@ -17,6 +17,7 @@ import CompanyLogo from '../components/companies/CompanyLogo'
 import Footer from '../components/landing/Footer'
 import Navbar from '../components/landing/Navbar'
 import { COMPANIES_DATA } from '../data/companiesData'
+import { COMPANY_PACKAGE_DEMO } from '../data/mockWorkspaceData'
 import { useBookmarkedCompanies } from '../hooks/useBookmarkedCompanies'
 
 export default function CompanyProfilePage() {
@@ -102,6 +103,11 @@ export default function CompanyProfilePage() {
                     >
                       {company.companyType}
                     </span>
+                    {COMPANY_PACKAGE_DEMO[company.slug] && (
+                      <span className="rounded-full bg-[#0B1E3D] px-3 py-0.5 text-xs font-semibold text-white">
+                        Demo Package: {COMPANY_PACKAGE_DEMO[company.slug]}
+                      </span>
+                    )}
                   </div>
                   <p className="mt-1 text-sm font-medium text-[#2563EB]">
                     {company.industry}

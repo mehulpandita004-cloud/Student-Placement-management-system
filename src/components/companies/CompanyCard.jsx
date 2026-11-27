@@ -1,5 +1,6 @@
 import { ArrowRight, Bookmark } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { COMPANY_PACKAGE_DEMO } from '../../data/mockWorkspaceData'
 import CompanyLogo from './CompanyLogo'
 
 /**
@@ -54,11 +55,18 @@ export default function CompanyCard({
         </div>
       </div>
 
-      {/* Company Name & Industry */}
+      {/* Company Name, Industry & Demo Package */}
       <div className="mt-4">
-        <h3 className="font-display text-lg font-bold tracking-tight text-[#142B4D]">
-          {company.name}
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-display text-lg font-bold tracking-tight text-[#142B4D]">
+            {company.name}
+          </h3>
+          {COMPANY_PACKAGE_DEMO[company.slug] && (
+            <span className="rounded-md bg-[#F4F7FB] px-2 py-0.5 text-[11px] font-bold text-[#0B1E3D] ring-1 ring-slate-200/80">
+              {COMPANY_PACKAGE_DEMO[company.slug]}
+            </span>
+          )}
+        </div>
         <p className="mt-0.5 text-xs font-medium text-[#2563EB]">
           {company.industry}
         </p>

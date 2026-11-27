@@ -28,7 +28,7 @@ export default function CompaniesPage() {
   const [savedOnly, setSavedOnly] = useState(false)
   const [activeAiTool, setActiveAiTool] = useState(null)
 
-  const { savedSlugs, toggleBookmark, isBookmarked, bookmarkError, storageMode } =
+  const { savedSlugs, toggleBookmark, isBookmarked, bookmarkError } =
     useBookmarkedCompanies()
 
   const industryOptions = useMemo(() => {
@@ -265,9 +265,7 @@ export default function CompaniesPage() {
                 </span>
                 <span className="hidden text-slate-300 sm:inline">•</span>
                 <span className="text-[11px] text-slate-400">
-                  {storageMode === 'supabase'
-                    ? 'Bookmarks synced'
-                    : 'Bookmarks saved locally in browser'}
+                  Bookmarks saved in browser localStorage
                 </span>
                 {hasActiveFilters && (
                   <button

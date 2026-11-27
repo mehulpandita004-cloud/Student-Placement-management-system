@@ -6,7 +6,7 @@ export default function AiAssistantPage() {
       <AiCareerAssistant
         role="admin"
         title="Placement Cell AI Assistant"
-        subtitle="Use Gemini AI for cohort readiness strategy, resume review, interview prep rubrics, and skill-gap insights."
+        subtitle="Explore cohort readiness strategy, resume review, interview prep rubrics, and skill-gap insights in offline demonstration mode."
       />
     </div>
   )

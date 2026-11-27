@@ -9,9 +9,11 @@ const QUICK_LINKS = [
 ]
 
 const PLATFORM_LINKS = [
+  { label: 'Student Portal', to: '/portal' },
+  { label: 'Placement Cell Dashboard', to: '/admin' },
   { label: 'Student Management', to: '/students' },
   { label: 'Placement Drives', to: '/drives' },
-  { label: 'Company Management', to: '/companies' },
+  { label: 'Companies Explorer', to: '/companies' },
   { label: 'Analytics', to: '/analytics' },
 ]
 

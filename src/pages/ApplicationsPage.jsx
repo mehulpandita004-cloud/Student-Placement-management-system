@@ -6,45 +6,20 @@ import {
   Search,
   Trash2,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import IllustrativeBanner from '../components/common/IllustrativeBanner'
 import StatusBadge from '../components/common/StatusBadge'
+import { APPLICATION_STAGES } from '../data/mockWorkspaceData'
 import {
-  APPLICATION_STAGES,
-  SAMPLE_APPLICATIONS,
-} from '../data/mockWorkspaceData'
-import { isSupabaseConfigured } from '../lib/supabase'
-import {
-  deleteApplicationInBackend,
-  fetchApplicationsFromBackend,
-  updateApplicationStageInBackend,
+  deleteDemoApplication,
+  getDemoApplications,
+  updateDemoApplicationStage,
 } from '../services/placementService'
 
 export default function ApplicationsPage() {
-  const [applications, setApplications] = useState(
-    isSupabaseConfigured ? [] : SAMPLE_APPLICATIONS
-  )
-  const [loading, setLoading] = useState(isSupabaseConfigured)
-  const [errorMsg, setErrorMsg] = useState('')
+  const [applications, setApplications] = useState(() => getDemoApplications())
   const [stageFilter, setStageFilter] = useState('All')
   const [searchQuery, setSearchQuery] = useState('')
-
-  useEffect(() => {
-    if (!isSupabaseConfigured) return
-    let active = true
-    fetchApplicationsFromBackend().then((res) => {
-      if (!active) return
-      if (res.error) {
-        setErrorMsg(res.error.message)
-      } else if (Array.isArray(res.data)) {
-        setApplications(res.data)
-      }
-      setLoading(false)
-    })
-    return () => {
-      active = false
-    }
-  }, [])
 
   const stageCounts = useMemo(() => {
     const counts = { All: applications.length }
@@ -68,18 +43,9 @@ export default function ApplicationsPage() {
     })
   }, [applications, stageFilter, searchQuery])
 
-  const updateStage = async (id, nextStage) => {
-    setErrorMsg('')
-    const previous = applications
-    setApplications((prev) =>
-      prev.map((app) => (app.id === id ? { ...app, stage: nextStage } : app))
-    )
-
-    const res = await updateApplicationStageInBackend(id, nextStage)
-    if (res?.error) {
-      setApplications(previous)
-      setErrorMsg(res.error.message)
-    }
+  const updateStage = (id, nextStage) => {
+    const next = updateDemoApplicationStage(id, nextStage)
+    setApplications(next)
   }
 
   const advanceStage = (id, currentStage) => {
@@ -90,14 +56,9 @@ export default function ApplicationsPage() {
     updateStage(id, APPLICATION_STAGES[currentIndex + 1])
   }
 
-  const handleDeleteApplication = async (id) => {
-    setErrorMsg('')
-    const res = await deleteApplicationInBackend(id)
-    if (res?.error) {
-      setErrorMsg(res.error.message)
-      return
-    }
-    setApplications((prev) => prev.filter((app) => app.id !== id))
+  const handleDeleteApplication = (id) => {
+    const next = deleteDemoApplication(id)
+    setApplications(next)
   }
 
   return (
@@ -109,30 +70,16 @@ export default function ApplicationsPage() {
             Applications &amp; Shortlisting Pipeline
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Track student applications across interview stages and update
-            candidate shortlisting status.
+            Track student applications across interview stages, salary
+            packages, and shortlisting offers.
           </p>
         </div>
       </div>
 
       <IllustrativeBanner
-        title={
-          isSupabaseConfigured
-            ? 'Supabase Connected'
-            : 'Illustrative Applicant Pipeline'
-        }
-        description={
-          isSupabaseConfigured
-            ? 'Candidate applications and stage transitions below are synced with your Supabase database.'
-            : 'Candidate applications and stage transitions below are sample records in local dev mode.'
-        }
+        title="Demonstration Applicant Pipeline"
+        description="Candidate applications, offer packages, and stage updates below use sample data persisted in browser localStorage. Moving a candidate to Offer updates their Placed status across the platform."
       />
-
-      {errorMsg && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
-          {errorMsg}
-        </div>
-      )}
 
       {/* Stage Filter Pills & Search */}
       <div className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:p-5">
@@ -205,17 +152,13 @@ export default function ApplicationsPage() {
 
       {/* Pipeline Table */}
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
-        {loading ? (
-          <div className="p-10 text-center text-sm text-slate-500">
-            Loading applications...
-          </div>
-        ) : filteredApplications.length > 0 ? (
+        {filteredApplications.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[820px] text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   <th className="px-5 py-3.5">Candidate</th>
-                  <th className="px-4 py-3.5">Company &amp; Role</th>
+                  <th className="px-4 py-3.5">Company, Role &amp; CTC</th>
                   <th className="px-4 py-3.5">CGPA &amp; Check</th>
                   <th className="px-4 py-3.5">Applied</th>
                   <th className="px-4 py-3.5">Current Stage</th>
@@ -239,14 +182,21 @@ export default function ApplicationsPage() {
                         </p>
                       </td>
                       <td className="px-4 py-3.5">
-                        <p className="font-semibold text-slate-800">
-                          {app.company}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-semibold text-slate-800">
+                            {app.company}
+                          </p>
+                          {app.ctc && (
+                            <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-[#2563EB]">
+                              {app.ctc}
+                            </span>
+                          )}
+                        </div>
                         <p className="text-xs text-slate-500">{app.role}</p>
                       </td>
                       <td className="px-4 py-3.5">
                         <p className="font-display text-xs font-bold text-[#0B1E3D]">
-                          {app.cgpa.toFixed(2)} CGPA
+                          {Number(app.cgpa || 0).toFixed(2)} CGPA
                         </p>
                         <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700">
                           <CheckCircle2 className="h-3 w-3" />
@@ -314,8 +264,8 @@ export default function ApplicationsPage() {
               No applications found
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              Select another pipeline stage or wait for students to apply to
-              active drives.
+              Select another pipeline stage or apply to active drives from the
+              Student Portal.
             </p>
           </div>
         )}

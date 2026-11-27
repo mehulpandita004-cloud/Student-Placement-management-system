@@ -1,115 +1,22 @@
 import { Download, Plus, Sparkles } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import BranchPlacementChart from '../components/dashboard/BranchPlacementChart'
 import PlacementTrendChart from '../components/dashboard/PlacementTrendChart'
 import RecentActivities from '../components/dashboard/RecentActivities'
 import StatCard from '../components/dashboard/StatCard'
 import UpcomingDrivesCard from '../components/dashboard/UpcomingDrivesCard'
-import {
-  branchPlacementData,
-  dashboardKpis,
-  monthlyPlacementTrend,
-  recentActivities,
-  upcomingDrives,
-} from '../data/mockDashboardData'
-import { isSupabaseConfigured } from '../lib/supabase'
-import { fetchDashboardSummaryFromBackend } from '../services/placementService'
-
-const EMPTY_LIVE_KPIS = [
-  {
-    id: 'registered',
-    label: 'Total Registered Students',
-    value: '0',
-    change: 'Live DB',
-    trend: 'neutral',
-    subtitle: 'Connected to Supabase',
-    icon: 'Users',
-    accent: 'blue',
-  },
-  {
-    id: 'placed',
-    label: 'Total Placed Students',
-    value: '0',
-    change: '0 offers',
-    trend: 'neutral',
-    subtitle: 'Verified from student statuses',
-    icon: 'Award',
-    accent: 'navy',
-  },
-  {
-    id: 'companies',
-    label: 'Active Companies',
-    value: '0',
-    change: '0 drives',
-    trend: 'neutral',
-    subtitle: 'Distinct recruiters with drives',
-    icon: 'Building2',
-    accent: 'indigo',
-  },
-  {
-    id: 'drives',
-    label: 'Active Placement Drives',
-    value: '0',
-    change: '0 upcoming',
-    trend: 'neutral',
-    subtitle: 'Open campus recruitment drives',
-    icon: 'Briefcase',
-    accent: 'sky',
-  },
-  {
-    id: 'percentage',
-    label: 'Placement Percentage',
-    value: '0.0%',
-    change: '0/0',
-    trend: 'neutral',
-    subtitle: 'Computed from live cohort',
-    icon: 'TrendingUp',
-    accent: 'emerald',
-  },
-]
+import { computeDemoDashboardSummary } from '../services/placementService'
 
 export default function DashboardPage() {
-  const [kpis, setKpis] = useState(
-    isSupabaseConfigured ? EMPTY_LIVE_KPIS : dashboardKpis
-  )
-  const [trendData, setTrendData] = useState(
-    isSupabaseConfigured ? [] : monthlyPlacementTrend
-  )
-  const [branchData, setBranchData] = useState(
-    isSupabaseConfigured ? [] : branchPlacementData
-  )
-  const [activities, setActivities] = useState(
-    isSupabaseConfigured ? [] : recentActivities
-  )
-  const [drives, setDrives] = useState(
-    isSupabaseConfigured ? [] : upcomingDrives
-  )
-  const [loading, setLoading] = useState(isSupabaseConfigured)
-  const [errorMsg, setErrorMsg] = useState('')
-
-  useEffect(() => {
-    if (!isSupabaseConfigured) return
-    let active = true
-
-    fetchDashboardSummaryFromBackend().then((res) => {
-      if (!active) return
-      if (res.error) {
-        setErrorMsg(res.error.message)
-      } else if (res.data) {
-        setKpis(res.data.kpis)
-        setTrendData(res.data.monthlyTrend)
-        setBranchData(res.data.branchPlacement)
-        setActivities(res.data.recentActivities)
-        setDrives(res.data.upcomingDrives)
-      }
-      setLoading(false)
-    })
-
-    return () => {
-      active = false
-    }
-  }, [])
+  const [summary] = useState(() => computeDemoDashboardSummary())
+  const {
+    kpis,
+    monthlyTrend: trendData,
+    branchPlacement: branchData,
+    recentActivities: activities,
+    upcomingDrives: drives,
+  } = summary
 
   const placedKpiValue = kpis.find((k) => k.id === 'percentage')?.value || '0.0%'
   const companiesKpiValue = kpis.find((k) => k.id === 'companies')?.value || '0'
@@ -126,20 +33,15 @@ export default function DashboardPage() {
           <div>
             <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-blue-100 ring-1 ring-white/15">
               <Sparkles className="h-3.5 w-3.5 text-blue-300" />
-              <span>
-                {isSupabaseConfigured
-                  ? loading
-                    ? 'Syncing Supabase Data...'
-                    : 'Live Supabase Workspace'
-                  : 'Dev Preview Mode · Sample Data'}
-              </span>
+              <span>College Demonstration Mode · Sample Data</span>
             </div>
             <h1 className="font-display mt-3 text-2xl font-bold tracking-tight sm:text-[28px]">
               Welcome back, Placement Cell
             </h1>
             <p className="mt-1.5 max-w-2xl text-sm text-blue-100/85">
-              {placedKpiValue} placement rate across {companiesKpiValue} active
-              recruiters. {drivesKpiValue} placement drives are currently open.
+              {placedKpiValue} placement rate across {companiesKpiValue} partner
+              companies. {drivesKpiValue} campus placement drives are currently
+              open.
             </p>
           </div>
 
@@ -161,12 +63,6 @@ export default function DashboardPage() {
           </div>
         </div>
       </section>
-
-      {errorMsg && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
-          Failed to load live dashboard data: {errorMsg}
-        </div>
-      )}
 
       {/* KPI Cards */}
       <section aria-label="Key Placement Metrics">

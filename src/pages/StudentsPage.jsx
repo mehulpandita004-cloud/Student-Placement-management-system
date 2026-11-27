@@ -13,18 +13,16 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import IllustrativeBanner from '../components/common/IllustrativeBanner'
 import StatusBadge from '../components/common/StatusBadge'
 import { BRANCH_OPTIONS } from '../data/companiesData'
-import { SAMPLE_STUDENTS } from '../data/mockWorkspaceData'
-import { isSupabaseConfigured } from '../lib/supabase'
 import {
-  bulkImportStudentsInBackend,
-  createStudentInBackend,
-  deleteStudentInBackend,
-  fetchStudentsFromBackend,
-  updateStudentInBackend,
+  bulkImportDemoStudents,
+  createDemoStudent,
+  deleteDemoStudent,
+  getDemoStudents,
+  updateDemoStudent,
 } from '../services/placementService'
 import {
   downloadSampleStudentsCsv,
@@ -58,14 +56,7 @@ const EMPTY_FORM = {
 }
 
 export default function StudentsPage() {
-  const [students, setStudents] = useState(
-    isSupabaseConfigured ? [] : SAMPLE_STUDENTS
-  )
-  const [backendMode, setBackendMode] = useState(
-    isSupabaseConfigured ? 'supabase' : 'preview'
-  )
-  const [loading, setLoading] = useState(isSupabaseConfigured)
-  const [backendError, setBackendError] = useState('')
+  const [students, setStudents] = useState(() => getDemoStudents())
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedBranch, setSelectedBranch] = useState('All')
   const [minCgpa, setMinCgpa] = useState('0')
@@ -84,24 +75,6 @@ export default function StudentsPage() {
   const [isImportOpen, setIsImportOpen] = useState(false)
   const [csvPreview, setCsvPreview] = useState({ students: [], errors: [] })
   const [importNotice, setImportNotice] = useState('')
-
-  useEffect(() => {
-    if (!isSupabaseConfigured) return
-    let active = true
-    fetchStudentsFromBackend().then((result) => {
-      if (!active) return
-      if (result.error) {
-        setBackendError(result.error.message)
-      } else if (Array.isArray(result.data)) {
-        setBackendMode('supabase')
-        setStudents(result.data)
-      }
-      setLoading(false)
-    })
-    return () => {
-      active = false
-    }
-  }, [])
 
   const filteredStudents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -221,22 +194,12 @@ export default function StudentsPage() {
     }
 
     if (editingId) {
-      const res = await updateStudentInBackend(payload)
-      if (res.error) {
-        setFormError(res.error.message)
-        return
-      }
-      const updated = res.data || payload
+      const updated = updateDemoStudent(payload)
       setStudents((prev) =>
         prev.map((item) => (item.id === editingId ? updated : item))
       )
     } else {
-      const res = await createStudentInBackend(payload)
-      if (res.error) {
-        setFormError(res.error.message)
-        return
-      }
-      const created = res.data || payload
+      const created = createDemoStudent(payload)
       setStudents((prev) => [created, ...prev])
     }
 
@@ -246,14 +209,9 @@ export default function StudentsPage() {
     setIsFormOpen(false)
   }
 
-  const handleConfirmDelete = async () => {
+  const handleConfirmDelete = () => {
     if (!studentToDelete) return
-    const res = await deleteStudentInBackend(studentToDelete.id)
-    if (res?.error) {
-      setBackendError(res.error.message)
-      setStudentToDelete(null)
-      return
-    }
+    deleteDemoStudent(studentToDelete.id)
     setStudents((prev) => prev.filter((s) => s.id !== studentToDelete.id))
     setStudentToDelete(null)
   }
@@ -267,26 +225,12 @@ export default function StudentsPage() {
     setImportNotice('')
   }
 
-  const handleConfirmCsvImport = async () => {
+  const handleConfirmCsvImport = () => {
     if (csvPreview.students.length === 0) return
-    const res = await bulkImportStudentsInBackend(csvPreview.students)
-    if (res.error) {
-      setCsvPreview((prev) => ({
-        ...prev,
-        errors: [res.error.message],
-      }))
-      return
-    }
-    const imported = res.data || csvPreview.students
-
-    setStudents((prev) => {
-      const existingByRoll = new Map(prev.map((s) => [s.rollNo, s]))
-      imported.forEach((item) => existingByRoll.set(item.rollNo, item))
-      return Array.from(existingByRoll.values())
-    })
-
+    const merged = bulkImportDemoStudents(csvPreview.students)
+    setStudents(merged)
     setImportNotice(
-      `Imported ${imported.length} student record${imported.length === 1 ? '' : 's'} (${res.mode === 'supabase' ? 'Supabase synced' : 'local preview state'}).`
+      `Imported ${csvPreview.students.length} student record${csvPreview.students.length === 1 ? '' : 's'} into browser localStorage.`
     )
     setCsvPreview({ students: [], errors: [] })
   }
@@ -340,29 +284,9 @@ export default function StudentsPage() {
       </div>
 
       <IllustrativeBanner
-        title={
-          backendMode === 'supabase'
-            ? 'Supabase Connected'
-            : 'Illustrative Sample Data'
-        }
-        description={
-          backendMode === 'supabase'
-            ? 'Student CRUD and bulk CSV imports are synced with your Supabase PostgreSQL database.'
-            : 'Student profiles, CGPA records, and placement tracks below are sample 2026–27 batch records in local dev mode.'
-        }
+        title="Demonstration Student Cohort Data"
+        description="Student profiles, CGPA records, offer packages, and bulk CSV imports below are sample demonstration data persisted automatically in browser localStorage."
       />
-
-      {backendError && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
-          {backendError}
-        </div>
-      )}
-
-      {loading && (
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500">
-          Loading students from Supabase...
-        </div>
-      )}
 
       {/* Summary KPIs */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -568,8 +492,15 @@ export default function StudentsPage() {
                     <td className="px-4 py-3.5">
                       <StatusBadge status={student.status} />
                     </td>
-                    <td className="max-w-[190px] truncate px-4 py-3.5 text-xs text-slate-600">
-                      {student.companyTrack}
+                    <td className="max-w-[210px] px-4 py-3.5 text-xs text-slate-600">
+                      <p className="truncate font-medium text-slate-700">
+                        {student.companyTrack}
+                      </p>
+                      {student.offerCtc && (
+                        <p className="mt-0.5 text-[11px] font-bold text-emerald-700">
+                          Package: {student.offerCtc}
+                        </p>
+                      )}
                     </td>
                     <td className="px-5 py-3.5">
                       <div className="flex items-center justify-end gap-1.5">

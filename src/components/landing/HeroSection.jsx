@@ -20,22 +20,6 @@ const TRUST_INDICATORS = [
  * Displays value proposition, primary CTAs, trust indicators, and SaaS dashboard preview.
  */
 export default function HeroSection({ getStartedTo = null }) {
-  const scrollToSection = (sectionId) => {
-    const target = document.getElementById(sectionId)
-    if (target) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-  }
-
-  const handleExploreClick = () => {
-    const featuresEl = document.getElementById('features')
-    if (featuresEl) {
-      featuresEl.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      return
-    }
-    scrollToSection('hero-preview')
-  }
-
   const ctaPrimaryClasses =
     'inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#2563EB] px-6 py-3 text-sm font-semibold text-white shadow-md shadow-blue-600/20 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#142B4D] hover:shadow-lg sm:w-auto'
 
@@ -84,7 +68,7 @@ export default function HeroSection({ getStartedTo = null }) {
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               {getStartedTo ? (
                 <Link to={getStartedTo} className={ctaPrimaryClasses}>
-                  <span>Get Started</span>
+                  <span>Open Student Portal</span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               ) : (
@@ -98,14 +82,13 @@ export default function HeroSection({ getStartedTo = null }) {
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={handleExploreClick}
+              <Link
+                to="/admin"
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-[#142B4D] shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:bg-blue-50/50 hover:text-[#2563EB] sm:w-auto"
               >
                 <Compass className="h-4 w-4 text-[#2563EB]" />
-                <span>Explore Platform</span>
-              </button>
+                <span>Placement Cell Dashboard</span>
+              </Link>
             </div>
 
             {/* Compact Trust Indicators */}

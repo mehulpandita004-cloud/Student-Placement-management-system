@@ -11,7 +11,7 @@ export default function LandingPage() {
       <Navbar />
 
       <main className="flex-1">
-        <HeroSection getStartedTo="/register" />
+        <HeroSection getStartedTo="/portal" />
         <FeaturesSection />
         <HowItWorks />
         <AboutSection />

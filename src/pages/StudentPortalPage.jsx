@@ -1,4 +1,3 @@
-import AiCareerAssistant from '../components/ai/AiCareerAssistant'
 import {
   ArrowRight,
   Bookmark,
@@ -7,97 +6,65 @@ import {
   ClipboardList,
   GraduationCap,
   Plus,
+  Search,
   Sparkles,
   Trash2,
+  UserCheck,
   X,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import AiCareerAssistant from '../components/ai/AiCareerAssistant'
+import IllustrativeBanner from '../components/common/IllustrativeBanner'
 import StatusBadge from '../components/common/StatusBadge'
 import CompanyLogo from '../components/companies/CompanyLogo'
 import Footer from '../components/landing/Footer'
 import Navbar from '../components/landing/Navbar'
-import { useAuth } from '../context/useAuth'
 import { COMPANIES_DATA } from '../data/companiesData'
-import { SAMPLE_DRIVES } from '../data/mockWorkspaceData'
 import { useBookmarkedCompanies } from '../hooks/useBookmarkedCompanies'
 import {
-  applyToDriveInBackend,
-  deleteApplicationInBackend,
-  fetchDrivesFromBackend,
-  fetchMyApplicationsFromBackend,
-  fetchMyStudentRecord,
-  updateMyStudentProfile,
+  applyToDemoDrive,
+  deleteDemoApplication,
+  getActiveDemoStudentId,
+  getDemoApplications,
+  getDemoDrives,
+  getDemoStudents,
+  setActiveDemoStudentId,
+  updateDemoStudent,
 } from '../services/placementService'
 
 export default function StudentPortalPage() {
-  const { user, profile, isSupabaseConfigured } = useAuth()
   const { savedSlugs, toggleBookmark } = useBookmarkedCompanies()
 
-  const [studentRecord, setStudentRecord] = useState(null)
-  const [drives, setDrives] = useState([])
-  const [myApplications, setMyApplications] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [students, setStudents] = useState(() => getDemoStudents())
+  const [activeStudentId, setActiveStudentIdState] = useState(() =>
+    getActiveDemoStudentId()
+  )
+  const [drives, setDrives] = useState(() => getDemoDrives())
+  const [allApplications, setAllApplications] = useState(() =>
+    getDemoApplications()
+  )
+
+  const [driveSearch, setDriveSearch] = useState('')
+  const [eligibleOnly, setEligibleOnly] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
   const [actionMsg, setActionMsg] = useState('')
   const [newSkill, setNewSkill] = useState('')
   const [activeTab, setActiveTab] = useState('workspace')
 
-  useEffect(() => {
-    let active = true
+  const studentRecord = useMemo(
+    () => students.find((s) => s.id === activeStudentId) || students[0] || null,
+    [students, activeStudentId]
+  )
 
-    async function loadStudentPortal() {
-      if (!isSupabaseConfigured || !user) {
-        if (!active) return
-        setStudentRecord({
-          id: 'demo-student-record',
-          name: profile?.full_name || user?.user_metadata?.full_name || 'Student',
-          rollNo: profile?.roll_no || '23CS018',
-          email: user?.email || 'student@campus-sample.edu',
-          branch: profile?.branch || 'CSE',
-          semester: 7,
-          cgpa: 8.5,
-          backlogs: 0,
-          skills: ['React', 'Python', 'SQL'],
-          status: 'Eligible',
-        })
-        setDrives(SAMPLE_DRIVES)
-        setMyApplications([])
-        setLoading(false)
-        return
-      }
-
-      setLoading(true)
-      const [studentRes, drivesRes] = await Promise.all([
-        fetchMyStudentRecord(user.id, user.email),
-        fetchDrivesFromBackend(),
-      ])
-
-      if (!active) return
-
-      if (studentRes.error) setErrorMsg(studentRes.error.message)
-      if (drivesRes.error) setErrorMsg(drivesRes.error.message)
-
-      const loadedStudent = studentRes.data
-      setStudentRecord(loadedStudent)
-      setDrives(drivesRes.data || [])
-
-      if (loadedStudent?.id) {
-        const appsRes = await fetchMyApplicationsFromBackend(loadedStudent.id)
-        if (active) {
-          if (appsRes.error) setErrorMsg(appsRes.error.message)
-          setMyApplications(appsRes.data || [])
-        }
-      }
-
-      setLoading(false)
-    }
-
-    loadStudentPortal()
-    return () => {
-      active = false
-    }
-  }, [isSupabaseConfigured, user, profile])
+  const myApplications = useMemo(() => {
+    if (!studentRecord) return []
+    return allApplications.filter(
+      (app) =>
+        app.studentId === studentRecord.id ||
+        app.rollNo === studentRecord.rollNo
+    )
+  }, [allApplications, studentRecord])
 
   const appliedDriveIds = useMemo(
     () => new Set(myApplications.map((app) => app.driveId)),
@@ -109,77 +76,72 @@ export default function StudentPortalPage() {
     [savedSlugs]
   )
 
-  const isEligibleForDrive = (drive) => {
-    if (!studentRecord) return false
-    const branchOk =
-      !drive.branches?.length || drive.branches.includes(studentRecord.branch)
-    const cgpaOk = Number(studentRecord.cgpa ?? 0) >= Number(drive.minCgpa ?? 0)
-    const backlogOk =
-      Number(studentRecord.backlogs ?? 0) <= Number(drive.maxBacklogs ?? 0)
-    return branchOk && cgpaOk && backlogOk
+  const isEligibleForDrive = useCallback(
+    (drive) => {
+      if (!studentRecord) return false
+      const branchOk =
+        !drive.branches?.length || drive.branches.includes(studentRecord.branch)
+      const cgpaOk = Number(studentRecord.cgpa ?? 0) >= Number(drive.minCgpa ?? 0)
+      const backlogOk =
+        Number(studentRecord.backlogs ?? 0) <= Number(drive.maxBacklogs ?? 0)
+      return branchOk && cgpaOk && backlogOk
+    },
+    [studentRecord]
+  )
+
+  const filteredDrives = useMemo(() => {
+    const q = driveSearch.trim().toLowerCase()
+    return drives.filter((drive) => {
+      const matchesSearch =
+        !q ||
+        drive.companyName.toLowerCase().includes(q) ||
+        drive.role.toLowerCase().includes(q)
+      const matchesEligible = !eligibleOnly || isEligibleForDrive(drive)
+      return matchesSearch && matchesEligible
+    })
+  }, [drives, driveSearch, eligibleOnly, isEligibleForDrive])
+
+  const handleSwitchStudent = (nextId) => {
+    setActiveDemoStudentId(nextId)
+    setActiveStudentIdState(nextId)
+    setErrorMsg('')
+    setActionMsg('')
   }
 
-  const handleApply = async (drive) => {
-    if (!studentRecord?.id) return
+  const handleApply = (drive) => {
+    if (!studentRecord) return
     setErrorMsg('')
     setActionMsg('')
 
-    const eligible = isEligibleForDrive(drive)
-    if (!eligible) {
+    if (!isEligibleForDrive(drive)) {
       setErrorMsg(
-        `You do not currently meet the criteria for ${drive.companyName} (${drive.eligibilitySummary}).`
+        `Eligibility not met for ${drive.companyName}: requires ${drive.eligibilitySummary}.`
       )
       return
     }
 
-    if (!isSupabaseConfigured) {
-      setMyApplications((prev) => [
-        {
-          id: `APP-LOCAL-${Date.now()}`,
-          driveId: drive.id,
-          company: drive.companyName,
-          role: drive.role,
-          stage: 'Applied',
-          appliedDate: 'Today',
-        },
-        ...prev,
-      ])
-      setActionMsg(`Applied to ${drive.companyName} — ${drive.role}.`)
-      return
-    }
-
-    const res = await applyToDriveInBackend({
-      driveId: drive.id,
-      studentId: studentRecord.id,
-      eligibilityMatch: 'Eligible',
-    })
-
+    const res = applyToDemoDrive({ drive, student: studentRecord })
     if (res.error) {
-      setErrorMsg(res.error.message)
+      setErrorMsg(res.error)
       return
     }
 
-    if (res.data) {
-      setMyApplications((prev) => [res.data, ...prev])
-      setActionMsg(`Successfully applied to ${drive.companyName}.`)
-    }
+    setAllApplications(getDemoApplications())
+    setDrives(getDemoDrives())
+    setActionMsg(
+      `Applied to ${drive.companyName} — ${drive.role} (${drive.ctc || 'Package TBD'}).`
+    )
   }
 
-  const handleWithdraw = async (appId) => {
+  const handleWithdraw = (appId) => {
     setErrorMsg('')
     setActionMsg('')
-    if (isSupabaseConfigured) {
-      const res = await deleteApplicationInBackend(appId)
-      if (res.error) {
-        setErrorMsg(res.error.message)
-        return
-      }
-    }
-    setMyApplications((prev) => prev.filter((a) => a.id !== appId))
-    setActionMsg('Application withdrawn.')
+    const next = deleteDemoApplication(appId)
+    setAllApplications(next)
+    setActionMsg('Application withdrawn from demonstration workspace.')
   }
 
-  const handleAddSkill = async (e) => {
+  const handleAddSkill = (e) => {
     e.preventDefault()
     const trimmed = newSkill.trim()
     if (!trimmed || !studentRecord) return
@@ -187,31 +149,23 @@ export default function StudentPortalPage() {
       setNewSkill('')
       return
     }
-    const updatedSkills = [...studentRecord.skills, trimmed]
-    setStudentRecord({ ...studentRecord, skills: updatedSkills })
-    setNewSkill('')
-
-    if (isSupabaseConfigured && studentRecord.id) {
-      const res = await updateMyStudentProfile(studentRecord.id, {
-        skills: updatedSkills,
-        companyTrack: studentRecord.companyTrack,
-      })
-      if (res.error) setErrorMsg(res.error.message)
+    const updated = {
+      ...studentRecord,
+      skills: [...studentRecord.skills, trimmed],
     }
+    updateDemoStudent(updated)
+    setStudents(getDemoStudents())
+    setNewSkill('')
   }
 
-  const handleRemoveSkill = async (skillToRemove) => {
+  const handleRemoveSkill = (skillToRemove) => {
     if (!studentRecord) return
-    const updatedSkills = studentRecord.skills.filter((s) => s !== skillToRemove)
-    setStudentRecord({ ...studentRecord, skills: updatedSkills })
-
-    if (isSupabaseConfigured && studentRecord.id) {
-      const res = await updateMyStudentProfile(studentRecord.id, {
-        skills: updatedSkills,
-        companyTrack: studentRecord.companyTrack,
-      })
-      if (res.error) setErrorMsg(res.error.message)
+    const updated = {
+      ...studentRecord,
+      skills: studentRecord.skills.filter((s) => s !== skillToRemove),
     }
+    updateDemoStudent(updated)
+    setStudents(getDemoStudents())
   }
 
   return (
@@ -221,41 +175,71 @@ export default function StudentPortalPage() {
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-8 sm:px-6 lg:px-8">
         {/* Welcome Banner */}
         <section className="rounded-2xl bg-gradient-to-r from-[#071329] via-[#0B1E3D] to-[#1D3E73] p-6 text-white shadow-md sm:px-8">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
             <div>
               <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-blue-100">
                 <GraduationCap className="h-3.5 w-3.5 text-blue-300" />
-                <span>Student Placement Portal</span>
+                <span>Student Placement Portal · Demonstration Mode</span>
               </div>
               <h1 className="font-display mt-3 text-2xl font-bold tracking-tight">
-                Welcome, {studentRecord?.name || profile?.full_name || 'Student'}
+                Welcome, {studentRecord?.name || 'Demo Student'}
               </h1>
               <p className="mt-1 text-xs text-blue-100/85">
                 {studentRecord
-                  ? `${studentRecord.rollNo} · ${studentRecord.branch} · CGPA ${studentRecord.cgpa.toFixed(2)} · Backlogs ${studentRecord.backlogs}`
-                  : 'Loading your student placement profile...'}
+                  ? `${studentRecord.rollNo} · ${studentRecord.branch} · CGPA ${Number(studentRecord.cgpa).toFixed(2)} · Backlogs ${studentRecord.backlogs}${studentRecord.offerCtc ? ` · Offer ${studentRecord.offerCtc}` : ''}`
+                  : 'Sample Demonstration Profile'}
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => setActiveTab('assistant')}
-                className="inline-flex items-center gap-2 rounded-xl bg-white/15 px-4 py-2.5 text-xs font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/25"
-              >
-                <Sparkles className="h-4 w-4 text-blue-200" />
-                AI Career Assistant
-              </button>
-              <Link
-                to="/companies"
-                className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-blue-500"
-              >
-                <Sparkles className="h-4 w-4" />
-                Explore Companies &amp; AI Tools
-              </Link>
+            <div className="flex flex-col gap-3 sm:items-end">
+              {/* Demo Profile Switcher */}
+              <div className="flex items-center gap-2 rounded-xl bg-white/10 px-3 py-1.5 ring-1 ring-white/15">
+                <UserCheck className="h-3.5 w-3.5 shrink-0 text-blue-200" />
+                <label
+                  htmlFor="demo-student-switcher"
+                  className="text-[11px] font-medium text-blue-100"
+                >
+                  Demo Student:
+                </label>
+                <select
+                  id="demo-student-switcher"
+                  value={studentRecord?.id || ''}
+                  onChange={(e) => handleSwitchStudent(e.target.value)}
+                  className="rounded-lg bg-[#0B1E3D] px-2 py-1 text-xs font-semibold text-white outline-none"
+                >
+                  {students.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.branch} · {Number(s.cgpa).toFixed(2)})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('assistant')}
+                  className="inline-flex items-center gap-2 rounded-xl bg-white/15 px-4 py-2 text-xs font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/25"
+                >
+                  <Sparkles className="h-4 w-4 text-blue-200" />
+                  AI Career Assistant
+                </button>
+                <Link
+                  to="/companies"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-500"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  Explore Companies
+                </Link>
+              </div>
             </div>
           </div>
         </section>
+
+        <IllustrativeBanner
+          title="Interactive Student Demonstration View"
+          description="You can switch between sample students above to test branch/CGPA/backlog eligibility rules, apply for drives, edit skills, or use the offline AI Career Assistant. All updates persist in localStorage."
+        />
 
         {/* Portal Tab Switcher */}
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-sm sm:w-fit">
@@ -298,11 +282,7 @@ export default function StudentPortalPage() {
           </div>
         )}
 
-        {loading ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-            Loading your placement dashboard...
-          </div>
-        ) : activeTab === 'assistant' ? (
+        {activeTab === 'assistant' ? (
           <AiCareerAssistant
             role="student"
             userContext={
@@ -317,7 +297,7 @@ export default function StudentPortalPage() {
                 : null
             }
             title="PlaceMate AI Career Assistant"
-            subtitle="Get personalized Gemini AI help for resume analysis, interview preparation, career guidance, skill gap planning, and company matches."
+            subtitle="Explore interactive career guidance, interview preparation, skill gap feedback, job recommendations, and resume analysis in demo mode."
           />
         ) : (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -325,11 +305,11 @@ export default function StudentPortalPage() {
             <div className="space-y-6 lg:col-span-8">
               {/* Available Placement Drives */}
               <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs">
-                <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
                   <div className="flex items-center gap-2.5">
                     <Briefcase className="h-5 w-5 text-[#2563EB]" />
                     <h2 className="font-display text-lg font-bold text-[#0B1E3D]">
-                      Placement Drives
+                      Campus Placement Drives
                     </h2>
                   </div>
                   <span className="text-xs text-slate-500">
@@ -337,9 +317,36 @@ export default function StudentPortalPage() {
                   </span>
                 </div>
 
-                {drives.length > 0 ? (
+                {/* Search & Eligibility Filter */}
+                <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="relative flex-1 sm:max-w-xs">
+                    <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      value={driveSearch}
+                      onChange={(e) => setDriveSearch(e.target.value)}
+                      placeholder="Filter drives by company or role..."
+                      aria-label="Filter placement drives"
+                      className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/80 pr-3 pl-8 text-xs text-slate-800 outline-none focus:border-[#2563EB] focus:bg-white"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setEligibleOnly((prev) => !prev)}
+                    className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                      eligibleOnly
+                        ? 'bg-[#2563EB] text-white'
+                        : 'bg-[#F4F7FB] text-slate-600 ring-1 ring-slate-200 hover:text-[#0B1E3D]'
+                    }`}
+                  >
+                    {eligibleOnly ? 'Showing Eligible Only' : 'Filter: Eligible Only'}
+                  </button>
+                </div>
+
+                {filteredDrives.length > 0 ? (
                   <div className="mt-4 space-y-3.5">
-                    {drives.map((drive) => {
+                    {filteredDrives.map((drive) => {
                       const alreadyApplied = appliedDriveIds.has(drive.id)
                       const eligible = isEligibleForDrive(drive)
                       const canApply =
@@ -356,6 +363,11 @@ export default function StudentPortalPage() {
                                 {drive.companyName} — {drive.role}
                               </p>
                               <StatusBadge status={drive.status} />
+                              {drive.ctc && (
+                                <span className="rounded-md bg-[#0B1E3D] px-2 py-0.5 text-[10px] font-bold text-white">
+                                  {drive.ctc}
+                                </span>
+                              )}
                             </div>
                             <p className="mt-1 text-xs text-slate-500">
                               {drive.eligibilitySummary} · Date: {drive.driveDate}
@@ -398,18 +410,23 @@ export default function StudentPortalPage() {
                   </div>
                 ) : (
                   <p className="mt-4 text-xs text-slate-500">
-                    No placement drives have been published yet.
+                    No drives match the selected search or eligibility filter.
                   </p>
                 )}
               </section>
 
               {/* My Applications */}
               <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs">
-                <div className="flex items-center gap-2.5 border-b border-slate-100 pb-4">
-                  <ClipboardList className="h-5 w-5 text-[#2563EB]" />
-                  <h2 className="font-display text-lg font-bold text-[#0B1E3D]">
-                    My Applications
-                  </h2>
+                <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-4">
+                  <div className="flex items-center gap-2.5">
+                    <ClipboardList className="h-5 w-5 text-[#2563EB]" />
+                    <h2 className="font-display text-lg font-bold text-[#0B1E3D]">
+                      My Applications
+                    </h2>
+                  </div>
+                  <span className="text-xs text-slate-500">
+                    {myApplications.length} submitted
+                  </span>
                 </div>
 
                 {myApplications.length > 0 ? (
@@ -420,9 +437,16 @@ export default function StudentPortalPage() {
                         className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/70 bg-white p-4"
                       >
                         <div>
-                          <p className="font-semibold text-[#0B1E3D]">
-                            {app.company} — {app.role}
-                          </p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-semibold text-[#0B1E3D]">
+                              {app.company} — {app.role}
+                            </p>
+                            {app.ctc && (
+                              <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-[#2563EB]">
+                                {app.ctc}
+                              </span>
+                            )}
+                          </div>
                           <p className="text-xs text-slate-400">
                             Applied {app.appliedDate}
                           </p>
@@ -435,6 +459,7 @@ export default function StudentPortalPage() {
                               type="button"
                               onClick={() => handleWithdraw(app.id)}
                               title="Withdraw application"
+                              aria-label={`Withdraw application for ${app.company}`}
                               className="rounded-lg border border-slate-200 p-1.5 text-slate-400 hover:border-rose-200 hover:text-rose-600"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -446,7 +471,8 @@ export default function StudentPortalPage() {
                   </div>
                 ) : (
                   <p className="mt-4 text-xs text-slate-500">
-                    You have not applied to any drives yet.
+                    This demo student has not applied to any drives yet. Click
+                    Apply Now on an active eligible drive above.
                   </p>
                 )}
               </section>

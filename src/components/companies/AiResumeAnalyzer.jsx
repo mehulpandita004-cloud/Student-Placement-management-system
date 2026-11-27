@@ -5,10 +5,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { useState } from 'react'
-import {
-  analyzeResumeWithAi,
-  isGeminiProxyConfigured,
-} from '../../services/geminiService'
+import { analyzeResumeWithAi } from '../../services/geminiService'
 
 const SAMPLE_RESUME = `Ananya Verma | B.Tech CSE (CGPA: 8.72)
 Skills: React, JavaScript, Python, SQL, Data Structures, Algorithms, Git, REST API
@@ -51,12 +48,7 @@ export default function AiResumeAnalyzer({ defaultRole = 'Software Development E
         <div>
           <div className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-[#2563EB] ring-1 ring-blue-200/80">
             <Sparkles className="h-3.5 w-3.5" />
-            <span>
-              AI Resume Analyzer ·{' '}
-              {isGeminiProxyConfigured()
-                ? 'Gemini Edge Function'
-                : 'Supabase Required'}
-            </span>
+            <span>AI Resume Analyzer · Offline Demo Engine</span>
           </div>
           <h2
             id="resume-analyzer-heading"
@@ -65,8 +57,8 @@ export default function AiResumeAnalyzer({ defaultRole = 'Software Development E
             Analyze Resume Readiness &amp; Skill Gaps
           </h2>
           <p className="mt-1 max-w-2xl text-sm text-slate-600">
-            Paste your resume text to run live Gemini AI analysis for detected
-            skills, strengths, gaps, and recommended roles.
+            Paste resume text to evaluate detected technical skills, strengths,
+            skill gaps, and role recommendations locally in the browser.
           </p>
         </div>
 
@@ -128,7 +120,7 @@ export default function AiResumeAnalyzer({ defaultRole = 'Software Development E
             className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-5 py-2.5 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-[#142B4D] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Sparkles className="h-4 w-4" />
-            <span>{analyzing ? 'Analyzing with Gemini...' : 'Analyze Resume'}</span>
+            <span>{analyzing ? 'Analyzing Resume...' : 'Analyze Resume'}</span>
           </button>
         </form>
 
@@ -141,7 +133,7 @@ export default function AiResumeAnalyzer({ defaultRole = 'Software Development E
                 <span className="h-2.5 w-2.5 animate-bounce rounded-full bg-[#2563EB] [animation-delay:0.3s]" />
               </div>
               <p className="mt-3 text-xs font-semibold text-[#142B4D]">
-                Gemini AI is analyzing your resume...
+                Evaluating resume skills and readiness...
               </p>
             </div>
           ) : analysis ? (
@@ -149,7 +141,7 @@ export default function AiResumeAnalyzer({ defaultRole = 'Software Development E
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Readiness Score (Gemini AI)
+                    Readiness Score (Demo Analysis)
                   </p>
                   <p className="font-display text-3xl font-extrabold text-[#142B4D]">
                     {analysis.readinessScore}%
@@ -220,11 +212,11 @@ export default function AiResumeAnalyzer({ defaultRole = 'Software Development E
             <div className="flex h-full min-h-[240px] flex-col items-center justify-center text-center">
               <Sparkles className="h-8 w-8 text-blue-300" />
               <p className="font-display mt-3 text-sm font-bold text-[#142B4D]">
-                Ready for Gemini Resume Analysis
+                Ready for Resume Analysis
               </p>
               <p className="mt-1 max-w-xs text-xs text-slate-500">
                 Paste resume content on the left and click &ldquo;Analyze
-                Resume&rdquo; to receive live AI skill detection and feedback.
+                Resume&rdquo; to evaluate skill detection and readiness feedback.
               </p>
             </div>
           )}

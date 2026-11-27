@@ -7,13 +7,13 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import IllustrativeBanner from '../components/common/IllustrativeBanner'
 import { DEFAULT_SETTINGS } from '../data/mockWorkspaceData'
-import { isSupabaseConfigured } from '../lib/supabase'
 import {
-  fetchSettingsFromBackend,
-  saveSettingsInBackend,
+  getDemoSettings,
+  resetAllDemoData,
+  saveDemoSettings,
 } from '../services/placementService'
 
 const TEMPLATE_LABELS = {
@@ -23,62 +23,24 @@ const TEMPLATE_LABELS = {
 }
 
 export default function SettingsPage() {
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS)
+  const [settings, setSettings] = useState(() => getDemoSettings())
   const [activeTemplateKey, setActiveTemplateKey] = useState('newDrive')
   const [saveMessage, setSaveMessage] = useState('')
-  const [errorMsg, setErrorMsg] = useState('')
-  const [saving, setSaving] = useState(false)
 
-  useEffect(() => {
-    if (!isSupabaseConfigured) return
-    let active = true
-
-    fetchSettingsFromBackend().then((res) => {
-      if (!active) return
-      if (res.error) {
-        setErrorMsg(res.error.message)
-      } else if (res.data) {
-        setSettings((prev) => ({
-          ...prev,
-          policy: res.data.policy,
-          geminiAi: res.data.geminiAi,
-          templates: res.data.templates
-            ? { ...prev.templates, ...res.data.templates }
-            : prev.templates,
-        }))
-      }
-    })
-
-    return () => {
-      active = false
-    }
-  }, [])
-
-  const handleSaveSettings = async (e) => {
+  const handleSaveSettings = (e) => {
     e.preventDefault()
-    setSaveMessage('')
-    setErrorMsg('')
-    setSaving(true)
-
-    const res = await saveSettingsInBackend(settings)
-    setSaving(false)
-
-    if (res.error) {
-      setErrorMsg(res.error.message)
-      return
-    }
-
+    saveDemoSettings(settings)
     setSaveMessage(
-      res.mode === 'supabase'
-        ? 'Platform settings saved to Supabase.'
-        : 'Settings updated in local browser state (dev mode).'
+      'Placement cell settings and notification templates saved in browser localStorage.'
     )
   }
 
   const handleReset = () => {
+    resetAllDemoData()
     setSettings(DEFAULT_SETTINGS)
-    setSaveMessage('')
-    setErrorMsg('')
+    setSaveMessage(
+      'All demonstration records (students, drives, applications, bookmarks, and settings) have been restored to defaults.'
+    )
   }
 
   const previewTemplateText = settings.templates[activeTemplateKey]
@@ -97,11 +59,11 @@ export default function SettingsPage() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-[#0B1E3D]">
-            Platform Settings &amp; Integrations
+            Platform Settings &amp; Demo Controls
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Configure placement cycle policy defaults, review Supabase &amp;
-            Gemini AI readiness, and customize notification templates.
+            Configure placement policy defaults, manage notification templates,
+            and reset demonstration records anytime.
           </p>
         </div>
 
@@ -112,37 +74,22 @@ export default function SettingsPage() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            Reset Defaults
+            Reset All Demo Data
           </button>
           <button
             type="submit"
-            disabled={saving}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-[#0B1E3D] disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-[#0B1E3D]"
           >
             <Save className="h-3.5 w-3.5" />
-            {saving ? 'Saving...' : 'Save Settings'}
+            Save Settings
           </button>
         </div>
       </div>
 
       <IllustrativeBanner
-        title={
-          isSupabaseConfigured
-            ? 'Supabase Connected'
-            : 'Local Dev Preview Controls'
-        }
-        description={
-          isSupabaseConfigured
-            ? 'Changes saved here persist to the platform_settings table in Supabase (Admin role required by RLS).'
-            : 'Changes update local React state in dev mode. No secret keys are stored in frontend code.'
-        }
+        title="Browser Demonstration Persistence"
+        description="All settings, students, placement drives, applications, and saved companies persist locally in browser localStorage with zero external configuration."
       />
-
-      {errorMsg && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
-          {errorMsg}
-        </div>
-      )}
 
       {saveMessage && (
         <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
@@ -285,31 +232,25 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        {/* Supabase & Gemini AI Readiness */}
+        {/* Demo Storage & Smart Tools */}
         <section className="space-y-6 lg:col-span-6">
           <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <Database className="h-5 w-5 text-[#2563EB]" />
                 <h2 className="font-display text-base font-bold text-[#0B1E3D]">
-                  Supabase Backend Status
+                  Local Demonstration Storage
                 </h2>
               </div>
-              <span
-                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${
-                  isSupabaseConfigured
-                    ? 'bg-emerald-50 text-emerald-700 ring-emerald-200'
-                    : 'bg-amber-50 text-amber-700 ring-amber-200'
-                }`}
-              >
-                {isSupabaseConfigured ? 'Connected' : 'Not Configured'}
+              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+                Active (localStorage)
               </span>
             </div>
 
             <p className="mt-3 text-xs leading-relaxed text-slate-600">
-              {isSupabaseConfigured
-                ? 'Supabase URL and anon key are configured via environment variables. Row-Level Security enforces student and admin permissions on every query.'
-                : 'Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your environment to connect Supabase Auth and PostgreSQL.'}
+              PlaceMate AI runs 100% client-side for seamless college
+              demonstrations. Students, drives, applications, bookmarks, and
+              policies are persisted directly in browser storage.
             </p>
           </div>
 
@@ -318,11 +259,11 @@ export default function SettingsPage() {
               <div className="flex items-center gap-2.5">
                 <Sparkles className="h-5 w-5 text-[#2563EB]" />
                 <h2 className="font-display text-base font-bold text-[#0B1E3D]">
-                  Gemini AI Capabilities
+                  Built-in Smart Assistant Modules
                 </h2>
               </div>
               <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#2563EB]">
-                Server-Side Edge Function
+                Offline Demo Engine
               </span>
             </div>
 
@@ -331,17 +272,17 @@ export default function SettingsPage() {
                 {
                   key: 'enableMatcherPreview',
                   label: 'AI Company Matching',
-                  desc: 'Show interactive skill & branch matcher on Companies Explorer',
+                  desc: 'Skill, branch, and CGPA compatibility scoring on Companies Explorer',
                 },
                 {
                   key: 'enableResumeInsightsPreview',
-                  label: 'AI Resume Readiness Insights',
-                  desc: 'Enable resume skill-gap feedback via Edge Function proxy',
+                  label: 'AI Resume Readiness Analyzer',
+                  desc: 'Local keyword and project skill-gap evaluation without APIs',
                 },
                 {
                   key: 'enableEligibilitySummaries',
-                  label: 'Automated Eligibility Summaries',
-                  desc: 'Generate placement cell cohort readiness digests',
+                  label: 'Automated Eligibility Checks',
+                  desc: 'Instant student-to-drive cutoff validation across portals',
                 },
               ].map(({ key, label, desc }) => (
                 <label
@@ -356,12 +297,12 @@ export default function SettingsPage() {
                   </div>
                   <input
                     type="checkbox"
-                    checked={settings.geminiAi[key]}
+                    checked={settings.aiAssistant[key]}
                     onChange={(e) =>
                       setSettings({
                         ...settings,
-                        geminiAi: {
-                          ...settings.geminiAi,
+                        aiAssistant: {
+                          ...settings.aiAssistant,
                           [key]: e.target.checked,
                         },
                       })

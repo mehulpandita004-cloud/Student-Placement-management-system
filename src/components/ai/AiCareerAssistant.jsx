@@ -1,19 +1,17 @@
 import {
-  AlertCircle,
   Briefcase,
   CheckCircle2,
   Compass,
   FileText,
   GraduationCap,
   MessageSquare,
-  RotateCcw,
   Send,
   Sparkles,
   Target,
   Trash2,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { sendCareerChatMessage } from '../../services/geminiService'
+import { generateLocalCareerResponse } from '../../services/careerAssistantService'
 import AiResumeAnalyzer from '../companies/AiResumeAnalyzer'
 
 const FOCUS_MODES = [
@@ -24,6 +22,7 @@ const FOCUS_MODES = [
     studentPrompts: [
       'How should I structure my final-year placement preparation timeline?',
       'Should I target product-based or service-based roles first?',
+      'What are typical campus salary packages by tier?',
     ],
     adminPrompts: [
       'How can our placement cell improve core-branch student readiness?',
@@ -90,15 +89,15 @@ const ADMIN_INSIGHTS_MODE = {
 }
 
 /**
- * Reusable PlaceMate AI Career & Placement Assistant powered by the `gemini-assistant`
- * Supabase Edge Function. Supports multi-turn conversation history, suggested prompts,
- * loading animation, real error handling, and embedded Resume Analyzer.
+ * Reusable PlaceMate AI Career & Placement Assistant powered by the local
+ * rule-based career guidance service. Supports conversation history, suggested
+ * prompts, loading animation, and embedded Resume Analyzer without external APIs.
  */
 export default function AiCareerAssistant({
   role = 'student',
   userContext = null,
   title = 'PlaceMate AI Career Assistant',
-  subtitle = 'Get live Gemini AI guidance on resume readiness, interview prep, skill gaps, and job recommendations.',
+  subtitle = 'Rule-based guidance on placements, salary packages, interview prep, DSA, resumes, skills, and career roadmaps.',
 }) {
   const isAdmin = role === 'admin'
   const availableModes = isAdmin
@@ -109,8 +108,6 @@ export default function AiCareerAssistant({
   const [messages, setMessages] = useState([])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
-  const [errorMsg, setErrorMsg] = useState('')
-  const [lastFailedPrompt, setLastFailedPrompt] = useState('')
 
   const chatEndRef = useRef(null)
 
@@ -129,9 +126,6 @@ export default function AiCareerAssistant({
     const trimmed = String(promptText ?? input).trim()
     if (!trimmed || loading) return
 
-    setErrorMsg('')
-    setLastFailedPrompt('')
-
     const userMsg = {
       id: `usr-${Date.now()}`,
       role: 'user',
@@ -142,49 +136,33 @@ export default function AiCareerAssistant({
       }),
     }
 
-    const updatedHistory = [...messages, userMsg]
-    setMessages(updatedHistory)
+    setMessages((prev) => [...prev, userMsg])
     setInput('')
     setLoading(true)
 
-    const result = await sendCareerChatMessage({
-      mode: activeMode,
-      message: trimmed,
-      history: updatedHistory.map((m) => ({
-        role: m.role,
-        content: m.content,
-      })),
-      userContext,
-    })
+    try {
+      const result = await generateLocalCareerResponse({
+        mode: activeMode,
+        message: trimmed,
+        userContext,
+      })
 
-    setLoading(false)
+      const assistantMsg = {
+        id: `ast-${Date.now()}`,
+        role: 'assistant',
+        content: result.reply,
+        keyPoints: result.keyPoints,
+        followUpQuestions: result.followUpQuestions,
+        timestamp: new Date().toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+      }
 
-    if (result.error) {
-      setErrorMsg(result.error)
-      setLastFailedPrompt(trimmed)
-      return
+      setMessages((prev) => [...prev, assistantMsg])
+    } finally {
+      setLoading(false)
     }
-
-    const assistantMsg = {
-      id: `ast-${Date.now()}`,
-      role: 'assistant',
-      content: result.reply,
-      keyPoints: result.keyPoints,
-      followUpQuestions: result.followUpQuestions,
-      timestamp: new Date().toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-    }
-
-    setMessages((prev) => [...prev, assistantMsg])
-  }
-
-  const handleRetry = () => {
-    if (!lastFailedPrompt || loading) return
-    // Remove the failed duplicate user bubble before retrying
-    setMessages((prev) => prev.slice(0, -1))
-    handleSendMessage(lastFailedPrompt)
   }
 
   return (
@@ -195,7 +173,7 @@ export default function AiCareerAssistant({
           <div>
             <div className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-[#2563EB] ring-1 ring-blue-200/80">
               <Sparkles className="h-3.5 w-3.5" />
-              <span>Powered by Gemini AI · Edge Function</span>
+              <span>Career Assistant — Demo Mode</span>
             </div>
             <h2 className="font-display mt-2.5 text-xl font-bold tracking-tight text-[#0B1E3D] sm:text-2xl">
               {title}
@@ -206,11 +184,7 @@ export default function AiCareerAssistant({
           {activeMode !== 'resume_analysis' && messages.length > 0 && (
             <button
               type="button"
-              onClick={() => {
-                setMessages([])
-                setErrorMsg('')
-                setLastFailedPrompt('')
-              }}
+              onClick={() => setMessages([])}
               className="inline-flex items-center gap-1.5 self-start rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-rose-600"
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -258,8 +232,8 @@ export default function AiCareerAssistant({
                   Start a {currentModeObj.label} Session
                 </h3>
                 <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-500">
-                  Ask any question below or pick a suggested prompt to get
-                  tailored guidance from Gemini AI.
+                  Ask about placements, salary packages, DSA, interviews, or
+                  resumes below, or pick a quick prompt.
                 </p>
 
                 {suggestedQuestions.length > 0 && (
@@ -296,7 +270,7 @@ export default function AiCareerAssistant({
                   {msg.role === 'assistant' && (
                     <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-[#2563EB]">
                       <Sparkles className="h-3.5 w-3.5" />
-                      <span>PlaceMate AI</span>
+                      <span>Career Assistant — Demo Mode</span>
                       <span className="font-normal text-slate-400">
                         · {msg.timestamp}
                       </span>
@@ -328,7 +302,7 @@ export default function AiCareerAssistant({
                           key={fq}
                           type="button"
                           onClick={() => handleSendMessage(fq)}
-                          className="rounded-lg bg-[#F4F7FB] px-2.5 py-1 text-[11px] font-medium text-[#142B4D] ring-1 ring-slate-200 transition hover:bg-blue-50 hover:text-[#2563EB]"
+                          className="rounded-lg bg-[#F4F7FB] px-2.5 py-1 text-left text-[11px] font-medium text-[#142B4D] ring-1 ring-slate-200 transition hover:bg-blue-50 hover:text-[#2563EB]"
                         >
                           {fq}
                         </button>
@@ -354,7 +328,7 @@ export default function AiCareerAssistant({
                     <span className="h-2 w-2 animate-bounce rounded-full bg-[#2563EB] [animation-delay:0.3s]" />
                   </div>
                   <span className="text-xs font-medium text-slate-500">
-                    PlaceMate AI is thinking...
+                    Preparing career guidance...
                   </span>
                 </div>
               </div>
@@ -362,26 +336,6 @@ export default function AiCareerAssistant({
 
             <div ref={chatEndRef} />
           </div>
-
-          {/* Error Banner (No Fake AI Fallback) */}
-          {errorMsg && (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 sm:px-6">
-              <div className="flex items-start gap-2">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-                <span>{errorMsg}</span>
-              </div>
-              {lastFailedPrompt && (
-                <button
-                  type="button"
-                  onClick={handleRetry}
-                  className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 font-semibold text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100"
-                >
-                  <RotateCcw className="h-3 w-3" />
-                  Retry
-                </button>
-              )}
-            </div>
-          )}
 
           {/* Suggested Chips Bar when conversation already started */}
           {messages.length > 0 && suggestedQuestions.length > 0 && (
@@ -395,7 +349,7 @@ export default function AiCareerAssistant({
                   type="button"
                   disabled={loading}
                   onClick={() => handleSendMessage(q)}
-                  className="truncate rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200 transition hover:border-blue-200 hover:text-[#2563EB] disabled:opacity-50"
+                  className="max-w-full truncate rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200 transition hover:border-blue-200 hover:text-[#2563EB] disabled:opacity-50"
                 >
                   {q}
                 </button>
@@ -416,8 +370,8 @@ export default function AiCareerAssistant({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               disabled={loading}
-              placeholder={`Ask about ${currentModeObj.label.toLowerCase()}...`}
-              aria-label="Message PlaceMate AI Assistant"
+              placeholder={`Ask about ${currentModeObj.label.toLowerCase()}, packages, DSA, or resumes...`}
+              aria-label="Message Career Assistant"
               className="h-10 flex-1 rounded-xl border border-slate-200 bg-[#F4F7FB]/80 px-4 text-sm text-[#0B1E3D] placeholder-slate-400 outline-none transition focus:border-[#2563EB] focus:bg-white focus:ring-2 focus:ring-blue-500/15 disabled:opacity-60"
             />
             <button
