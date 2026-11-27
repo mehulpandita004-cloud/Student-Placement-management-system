@@ -1,49 +1,113 @@
-# PlaceMate AI — Student Placement Management System
+# 🎓 PlaceMate AI — Student Placement Management System
 
-PlaceMate AI is a modern React + Tailwind CSS campus placement management platform for students, training & placement (T&P) officers, and campus recruiters.
+An intelligent, web-based student placement management platform designed to organize and simplify placement-related activities through a centralized digital system.
 
-## Key Features
+## 🚀 About the Project
 
-- **Public Landing Page (`/`)**: Sticky responsive navigation, Hero section with SaaS dashboard preview, Features showcase, 4-step How It Works timeline, About & Mission/Vision section, and corporate footer.
-- **Companies Explorer (`/companies` & `/companies/:slug`)**: Searchable directory of 12 campus recruiters (Google, Microsoft, Amazon, Infosys, TCS, Accenture, Wipro, Cognizant, Deloitte, Capgemini, IBM, Adobe) with industry & type filters, saved/bookmarked companies, detailed interview preparation profiles, **AI Company Matcher**, and **AI Resume Analyzer** (preview heuristics with ready-to-deploy Gemini Edge Function).
-- **Admin & Placement Cell Suite (`/admin`)**:
-  - **Dashboard (`/admin`)**: Placement KPIs, Recharts monthly placement trends, branch-wise conversion bar chart, active drives, and recent placement activities.
-  - **Student Management (`/students`)**: Search & filter by branch/CGPA/status, add/edit/delete students, bulk CSV import (with sample template), and CSV export.
-  - **Placement Drives (`/drives`)**: Company-linked recruitment drives, detail drawer, and sample drive creation.
-  - **Applications (`/applications`)**: Candidate pipeline with stage filters (`Applied`, `Shortlisted`, `Technical Round`, `HR Round`, `Offer`) and stage progression.
-  - **Analytics (`/analytics`)**: Branch-wise placement rates, role category distribution, and round conversion funnel.
-  - **Settings (`/settings`)**: Placement policy defaults, Supabase readiness status, Gemini AI toggles, and customizable notification templates.
-- **Authentication & Demo Mode (`/login`, `/register`)**: Role-aware onboarding for Students and Placement Officers with Supabase Auth integration and local development auto-login (`VITE_AUTO_LOGIN`).
+**PlaceMate AI** is a student placement management project focused on bringing placement-related information and workflows into one platform.
 
-## Tech Stack
+The goal is to make placement management more organized, accessible, and efficient for students and placement teams.
 
-- **Frontend**: React 19, Vite 8, React Router DOM
-- **Styling & Icons**: Tailwind CSS v4, Lucide React
-- **Charts**: Recharts
-- **Backend & AI (Optional / Ready to Connect)**: Supabase (Auth + PostgreSQL + RLS in `supabase/schema.sql`), Gemini API via server-side Edge Function (`supabase/functions/gemini-assistant/index.ts`)
+## ✨ Key Highlights
 
-## Local Development
+- Centralized student placement management.
+- Web-based user interface.
+- Organized project structure.
+- Supabase-related backend integration.
+- Modern frontend development using JavaScript.
+- Configured for modern web development and deployment workflows.
+
+*Note: Add specific working features here as they are verified in your application.*
+
+## 🛠️ Tech Stack
+
+| Technology | Purpose |
+|---|---|
+| JavaScript | Frontend development |
+| CSS | Styling and UI |
+| HTML | Web structure |
+| Supabase | Backend / database services |
+| Vite | Development and build tooling |
+| Git & GitHub | Version control |
+
+## 📁 Project Structure
+
+```text
+Student-Placement-management-system/
+│
+├── public/          # Public assets
+├── src/             # Application source code
+├── supabase/        # Supabase-related files
+├── dist/            # Production build output
+├── .env.example     # Example environment variables
+├── index.html
+├── package.json
+├── vite.config.js
+├── netlify.toml
+├── vercel.json
+└── README.md
+```
+
+## 💻 Getting Started
+
+Follow these steps to run the project locally.
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/mehulpandita004-cloud/Student-Placement-management-system.git
+```
+
+### 2. Open the project folder
+
+```bash
+cd Student-Placement-management-system
+```
+
+### 3. Install dependencies
 
 ```bash
 npm install
+```
+
+### 4. Configure environment variables
+
+Create your local `.env` file using `.env.example` as a reference.
+
+Add the required configuration values before running the application.
+
+**Never upload private API keys or secret credentials to GitHub.**
+
+### 5. Start the development server
+
+```bash
 npm run dev
 ```
 
-Copy `.env.example` to `.env.local` if you want to customize local flags or connect Supabase:
+Open the local URL displayed in your terminal.
 
-```bash
-cp .env.example .env.local
-```
+## 🌐 Repository
 
-> **Note:** Without Supabase credentials configured, the app runs safely in preview mode using illustrative sample data and local browser storage.
+GitHub: https://github.com/mehulpandita004-cloud/Student-Placement-management-system
 
-## Scripts
+## 🔮 Future Improvements
 
-- `npm run dev` — Start local Vite dev server
-- `npm run lint` — Run `oxlint`
-- `npm run build` — Build production bundle to `dist/`
-- `npm run preview` — Preview production build locally
+- Enhanced placement analytics and reporting.
+- Improved student and recruiter dashboards.
+- AI-powered placement assistance.
+- Advanced search and filtering.
+- Additional placement workflow automation.
 
-## Deployment
+## 👨‍💻 Developer
 
-Both `vercel.json` and `netlify.toml` are included with SPA fallback rewrites (`/* -> /index.html`) for React Router routes. Push this repository to GitHub and import it into Vercel or Netlify (build command: `npm run build`, output directory: `dist`).
+**Mehul Pandita**
+
+B.Tech — Computer Science Engineering (Artificial Intelligence)
+
+GitHub: [@mehulpandita004-cloud](https://github.com/mehulpandita004-cloud)
+
+---
+
+⭐ If you find this project interesting, consider giving the repository a star!
+
+**Built with dedication and a passion for technology.**
